@@ -56,6 +56,10 @@ class CartService
             throw new RuntimeException('Questo prodotto non è più disponibile.');
         }
 
+        if ($listing->isGiftCard()) {
+            throw new RuntimeException('Le gift card non si mettono nel carrello: aprila e premi «Acquista».');
+        }
+
         if ($listing->company_id === $account->company_id) {
             throw new RuntimeException('Non puoi acquistare un prodotto pubblicato dalla tua stessa azienda.');
         }

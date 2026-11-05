@@ -156,6 +156,33 @@
         </div>
     </div>
 
+    {{-- Posizione sulla mappa: le coordinate si calcolano solo al salvataggio del
+         profilo, quindi le aziende esistenti ne sono quasi tutte prive e non
+         compaiono in mappa ne' in "Vicino a te". --}}
+    @isset($geoStats)
+    <section class="card light-card" style="padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;">
+        <div style="flex:1;min-width:260px;">
+            <strong>📍 Posizione sulla mappa</strong>
+            <div style="font-size:13px;color:var(--ink-soft);margin-top:4px;">
+                <strong>{{ number_format($geoStats['with']) }}</strong> con posizione ·
+                <strong>{{ number_format($geoStats['pending']) }}</strong> da provare ·
+                <strong>{{ number_format($geoStats['failed']) }}</strong> indirizzo non trovato ·
+                <strong>{{ number_format($geoStats['no_address']) }}</strong> senza indirizzo
+            </div>
+        </div>
+        <form method="POST" action="{{ route('admin.companies.geocode-missing') }}" style="margin:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;"
+              onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Calcolo in corso… (fino a 15 secondi)';">
+            @csrf
+            <label style="font-size:12.5px;color:var(--ink-soft);display:flex;gap:6px;align-items:center;">
+                <input type="checkbox" name="retry_failed" value="1"> riprova anche quelle non trovate
+            </label>
+            <button type="submit" class="adm-btn adm-btn-blue">
+                Calcola la posizione (10 aziende per volta)
+            </button>
+        </form>
+    </section>
+    @endisset
+
     {{-- Filtri --}}
     <section class="card light-card" style="padding:14px 16px;">
         <form method="get" action="{{ route('admin.companies.index') }}">

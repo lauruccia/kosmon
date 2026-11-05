@@ -176,3 +176,16 @@ Schedule::command('incassi:scadi-richieste --giorni=15')
     ->name('collection-requests-expire')
     ->withoutOverlapping()
     ->appendOutputTo(storage_path('logs/incassi-richieste.log'));
+
+// Gift card: riprende gli acquisti rimasti a meta' (fornitore muto, codice non
+// ancora pronto, rimborso da completare) — ogni 5 minuti.
+Schedule::command('giftcards:reconcile')->everyFiveMinutes()->withoutOverlapping(10)->appendOutputTo(storage_path('logs/giftcards-reconcile.log'));
+
+// Gift card: saldo in euro presso il fornitore, ogni ora (avvisa gli admin se e' basso).
+Schedule::command('giftcards:check-balance')->hourly()->withoutOverlapping(10)->appendOutputTo(storage_path('logs/giftcards-balance.log'));
+
+// Gift card: riallinea il catalogo del fornitore ogni notte (le card nuove entrano
+// in bozza, i prezzi si aggiornano, quelle sparite si sospendono).
+// Riconciliazione dei conti col fornitore (ogni notte, dopo la sincronizzazione).
+Schedule::command('giftcards:reconcile-provider')->dailyAt('05:10')->withoutOverlapping(30)->appendOutputTo(storage_path('logs/giftcards-reconcile-provider.log'));
+Schedule::command('giftcards:sync')->dailyAt('04:10')->withoutOverlapping(30)->appendOutputTo(storage_path('logs/giftcards-sync.log'));

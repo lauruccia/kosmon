@@ -13,8 +13,11 @@ use App\Models\PaymentRequest;
 use App\Models\Transfer;
 use App\Models\User;
 use App\Notifications\MandateChargedNotification;
+use App\Notifications\MandateConfirmationNotification;
 use App\Notifications\MandateSuspendedNotification;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -488,6 +491,41 @@ class PaymentMandateService
         ]);
 
         return $riga->setRelation('paymentRequest', $richiesta);
+    }
+
+    /**
+     * Avvisa il proprietario del mandato che c'e' un acquisto da confermare.
+     *
+     * Non lancia MAI: e' chiamata dentro un checkout e da un job, e un guasto
+     * della posta o del push non deve poter rompere ne' l'uno ne' l'altro.
+     * Una sola notifica per richiesta e per tipo ('requested' | 'expiring'):
+     * i retry di kshop sullo stesso ordine riusano la stessa richiesta e non
+     * devono riempire la casella dell'utente.
+     */
+    public function notifyConfirmationNeeded(MandatePaymentRequest $riga, string $kind = 'requested'): void
+    {
+        try {
+            $riga->loadMissing(['mandate.user', 'paymentRequest.toAccount.company']);
+
+            $pr   = $riga->paymentRequest;
+            $user = $riga->mandate?->user;
+
+            if ($pr === null || $user === null || $riga->isConfirmed() || ! $pr->isPending() || $pr->expires_at->isPast()) {
+                return;
+            }
+
+            if (! Cache::add("mandate-confirmation-notified:{$kind}:{$pr->id}", 1, now()->addHour())) {
+                return;
+            }
+
+            $user->notify(new MandateConfirmationNotification($riga, $kind));
+        } catch (\Throwable $e) {
+            Log::warning('mandate.confirmation_notify_failed', [
+                'mandate_payment_request_id' => $riga->id,
+                'kind'                       => $kind,
+                'error'                      => $e->getMessage(),
+            ]);
+        }
     }
 
     /**

@@ -13,6 +13,9 @@ use App\Models\PaymentMandateCharge;
 use App\Models\PaymentRequest;
 use App\Models\Transfer;
 use App\Models\User;
+use App\Jobs\RemindPaymentRequests;
+use App\Notifications\MandateConfirmationNotification;
+use App\Services\PaymentMandateService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Notification;
@@ -482,6 +485,172 @@ class MandateConfirmationTest extends TestCase
 
         $this->charge($user, $mandate->fresh(), $seller, amount: 500, key: 'automatico')
             ->assertOk();
+    }
+
+    // =========================================================================
+    // 6. La richiesta di conferma si deve VEDERE
+    //
+    // Un cliente non aveva notato la richiesta: il 402 dava il link solo
+    // all'applicazione, e se la scheda si chiudeva non restava niente. Adesso
+    // c'e' una notifica, un riquadro nel "Da fare" e un promemoria — e niente
+    // di tutto questo puo' rompere il checkout.
+    // =========================================================================
+
+    public function test_il_cliente_riceve_la_notifica_appena_nasce_la_richiesta(): void
+    {
+        [$user, $account] = $this->buyer();
+        [$seller]         = $this->seller();
+        $mandate          = $this->mandate($user, $account, [$seller->uuid], cap: 5000);
+
+        $this->charge($user, $mandate, $seller, amount: 9000)->assertStatus(402);
+
+        $richiesta = PaymentRequest::query()->sole();
+
+        Notification::assertSentTo($user, MandateConfirmationNotification::class, function ($n) use ($user, $richiesta) {
+            $dati = $n->toArray($user);
+
+            return $n->kind === 'requested'
+                && $dati['link'] === $richiesta->payUrl()
+                && str_contains($dati['body'], '90,00')
+                && str_contains($dati['body'], 'non ti viene addebitato niente')
+                && $n->via($user) === ['mail', 'database'];
+        });
+    }
+
+    public function test_un_retry_dello_stesso_ordine_non_manda_una_seconda_notifica(): void
+    {
+        [$user, $account] = $this->buyer();
+        [$seller]         = $this->seller();
+        $mandate          = $this->mandate($user, $account, [$seller->uuid], cap: 5000);
+
+        $this->charge($user, $mandate, $seller, amount: 9000)->assertStatus(402);
+        $this->charge($user, $mandate, $seller, amount: 9000)->assertStatus(402);
+        $this->charge($user, $mandate, $seller, amount: 9000)->assertStatus(402);
+
+        Notification::assertSentToTimes($user, MandateConfirmationNotification::class, 1);
+    }
+
+    public function test_un_guasto_della_posta_non_rompe_il_checkout(): void
+    {
+        [$user, $account] = $this->buyer();
+        [$seller]         = $this->seller();
+        $mandate          = $this->mandate($user, $account, [$seller->uuid], cap: 5000);
+
+        // L'invio fallisce (SMTP 550, push giu', quel che sia).
+        $this->app->instance(\Illuminate\Contracts\Notifications\Dispatcher::class, new class {
+            public function send(): void { throw new \RuntimeException('smtp 550'); }
+            public function sendNow(): void { throw new \RuntimeException('smtp 550'); }
+        });
+
+        $this->charge($user, $mandate, $seller, amount: 9000)
+            ->assertStatus(402)
+            ->assertJsonPath('status', 'confirmation_required')
+            ->assertJsonPath('payment_request_uuid', fn ($v) => is_string($v) && $v !== '');
+
+        $this->assertDatabaseCount('mandate_payment_requests', 1);
+    }
+
+    public function test_la_dashboard_mostra_l_acquisto_da_confermare(): void
+    {
+        [$user, $account] = $this->buyer();
+        [$seller]         = $this->seller();
+        $mandate          = $this->mandate($user, $account, [$seller->uuid], cap: 5000);
+
+        $this->charge($user, $mandate, $seller, amount: 9000)->assertStatus(402);
+        $richiesta = PaymentRequest::query()->sole();
+
+        $this->actingAs($user)
+            ->get(route('portal.dashboard'))
+            ->assertOk()
+            ->assertSee('Serve la tua conferma')
+            ->assertSee('Conferma ora')
+            ->assertSee($richiesta->payUrl(), false)
+            ->assertSee('90,00');
+    }
+
+    public function test_la_dashboard_non_mostra_richieste_scadute_confermate_o_di_altri(): void
+    {
+        [$user, $account]   = $this->buyer();
+        [$altro, $contoAltro] = $this->buyer();
+        [$seller]           = $this->seller();
+
+        $mio   = $this->mandate($user, $account, [$seller->uuid], cap: 5000);
+        $suo   = $this->mandate($altro, $contoAltro, [$seller->uuid], cap: 5000);
+
+        $this->charge($altro, $suo, $seller, amount: 7000, key: 'ordine-altro')->assertStatus(402);
+        $this->charge($user, $mio, $seller, amount: 9000, key: 'ordine-scaduto')->assertStatus(402);
+
+        // La mia richiesta scade: non va piu' proposta.
+        PaymentRequest::query()->where('amount', 9000)->update(['expires_at' => now()->subMinute()]);
+
+        $this->actingAs($user)
+            ->get(route('portal.dashboard'))
+            ->assertOk()
+            ->assertDontSee('Serve la tua conferma')
+            ->assertDontSee('70,00');
+    }
+
+    public function test_la_dashboard_senza_acquisti_da_confermare_resta_quella_di_sempre(): void
+    {
+        [$user] = $this->buyer();
+
+        $this->actingAs($user)
+            ->get(route('portal.dashboard'))
+            ->assertOk()
+            ->assertDontSee('Serve la tua conferma');
+    }
+
+    public function test_la_pagina_di_conferma_dice_chiaramente_che_il_pagamento_non_e_ancora_fatto(): void
+    {
+        [$user, $account] = $this->buyer();
+        [$seller]         = $this->seller();
+        $mandate          = $this->mandate($user, $account, [$seller->uuid], cap: 5000);
+
+        $this->charge($user, $mandate, $seller, amount: 9000)->assertStatus(402);
+
+        $this->actingAs($user)
+            ->get(route('portal.pay-request.show', PaymentRequest::query()->sole()->token))
+            ->assertOk()
+            ->assertSee('Serve la tua conferma')
+            ->assertSee('Il pagamento non è ancora stato fatto')
+            ->assertSee('Conferma e paga 90,00 KY');
+    }
+
+    public function test_il_promemoria_parte_a_pochi_minuti_dalla_scadenza_e_una_volta_sola(): void
+    {
+        [$user, $account] = $this->buyer();
+        [$seller]         = $this->seller();
+        $mandate          = $this->mandate($user, $account, [$seller->uuid], cap: 5000);
+
+        $this->charge($user, $mandate, $seller, amount: 9000)->assertStatus(402);
+        Notification::assertSentToTimes($user, MandateConfirmationNotification::class, 1);
+
+        // Appena creata (30 minuti): niente promemoria.
+        (new RemindPaymentRequests())->handle();
+        Notification::assertSentToTimes($user, MandateConfirmationNotification::class, 1);
+
+        // Ne mancano 7: parte. Ripassando (il job gira ogni 5 minuti) non si ripete.
+        PaymentRequest::query()->update(['expires_at' => now()->addMinutes(7)]);
+        (new RemindPaymentRequests())->handle();
+        (new RemindPaymentRequests())->handle();
+
+        Notification::assertSentToTimes($user, MandateConfirmationNotification::class, 2);
+        Notification::assertSentTo($user, MandateConfirmationNotification::class, fn ($n) => $n->kind === 'expiring');
+    }
+
+    public function test_nessun_promemoria_per_una_richiesta_gia_confermata(): void
+    {
+        [$user, $account] = $this->buyer();
+        [$seller]         = $this->seller();
+        $mandate          = $this->mandate($user, $account, [$seller->uuid], cap: 5000);
+
+        $this->charge($user, $mandate, $seller, amount: 9000)->assertStatus(402);
+        $this->conferma($user);
+
+        PaymentRequest::query()->update(['expires_at' => now()->addMinutes(7)]);
+        (new RemindPaymentRequests())->handle();
+
+        Notification::assertSentToTimes($user, MandateConfirmationNotification::class, 1);
     }
 
     // =========================================================================

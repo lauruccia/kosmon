@@ -60,9 +60,32 @@ class OrderService
         ?string $ipAddress = null,
         ?string $buyerNote = null,
         ?ShippingAddress $shippingAddress = null,
+        bool $permettiGiftCard = false,
+        ?int $prezzoGiftCardKy = null,
     ): Order {
         if ($righe === []) {
             throw new RuntimeException('Non c\'è niente da acquistare.');
+        }
+
+        // Il prezzo imposto serve SOLO alle card a importo variabile, dove il
+        // cliente sceglie quanto caricare e il prezzo non sta sulla scheda.
+        // Fuori dalla strada delle card non deve poter esistere: sarebbe un
+        // modo per pagare un prodotto qualunque a un prezzo deciso da chi chiama.
+        if ($prezzoGiftCardKy !== null && (! $permettiGiftCard || $prezzoGiftCardKy <= 0)) {
+            throw new RuntimeException('Prezzo non valido per questo acquisto.');
+        }
+
+        // Le gift card hanno una strada sola: GiftCardPurchaseService, che dopo
+        // il pagamento compra il codice dal fornitore. Da QUI, dove passano
+        // carrello, "Compra ora" e ogni altra strada, una card si pagherebbe
+        // senza che nessun codice venga mai emesso. Il controllo vero e' piu'
+        // sotto, sulla riga letta sotto lock; questo serve a dirlo subito.
+        if (! $permettiGiftCard && collect($righe)->contains(fn (array $riga) => $riga['listing']->isGiftCard())) {
+            throw new RuntimeException('Le gift card si acquistano dalla loro pagina: apri la card e premi «Acquista».');
+        }
+
+        if ($permettiGiftCard && (count($righe) !== 1 || max(1, (int) ($righe[0]['quantity'] ?? 1)) !== 1)) {
+            throw new RuntimeException('Le gift card si acquistano una alla volta.');
         }
 
         $companyIds = collect($righe)->pluck('listing.company_id')->unique();
@@ -74,7 +97,7 @@ class OrderService
             throw new RuntimeException('Un ordine può contenere prodotti di un solo venditore.');
         }
 
-        return DB::transaction(function () use ($buyerAccount, $user, $righe, $ipAddress, $buyerNote, $shippingAddress) {
+        return DB::transaction(function () use ($buyerAccount, $user, $righe, $ipAddress, $buyerNote, $shippingAddress, $permettiGiftCard, $prezzoGiftCardKy) {
             // I lock si prendono SEMPRE in ordine di id crescente. Con una riga
             // sola non cambia niente; col carrello è ciò che evita il blocco
             // incrociato fra due clienti che comprano gli stessi due prodotti
@@ -159,6 +182,10 @@ class OrderService
                     throw new RuntimeException('Questo prodotto non è più disponibile.');
                 }
 
+                if ($listing->isGiftCard() && ! $permettiGiftCard) {
+                    throw new RuntimeException('Le gift card si acquistano dalla loro pagina: apri la card e premi «Acquista».');
+                }
+
                 // La combinazione viene ricaricata QUI, bloccata: il prezzo e le
                 // scorte che contano sono quelli di adesso, non quelli che aveva
                 // in mano chi ha riempito il carrello.
@@ -201,6 +228,18 @@ class OrderService
                 $unitPieno = $variante ? $variante->prezzoEffettivo() : (int) $listing->effective_price_ky;
                 $unitKy    = $variante ? $variante->quotaKy() : $listing->effective_ky_amount;
                 $unitEuro  = $variante ? $variante->quotaEuro() : $listing->effective_euro_amount;
+
+                // Card a importo variabile: il prezzo e' quello dell'importo
+                // scelto, sempre 100% KY. Vale solo per una riga che e'
+                // davvero una gift card.
+                if ($prezzoGiftCardKy !== null) {
+                    if (! $listing->isGiftCard()) {
+                        throw new RuntimeException('Prezzo non valido per questo acquisto.');
+                    }
+
+                    $unitPieno = $unitKy = $prezzoGiftCardKy;
+                    $unitEuro  = 0;
+                }
 
                 // Difesa in profondita' (audit 26/08/2026, 1.5). La soglia sul
                 // prezzo minimo vive nel form prodotto e in quello delle
@@ -719,6 +758,10 @@ class OrderService
 
             if (! $bloccato) {
                 throw new RuntimeException('Questo ordine non esiste più.');
+            }
+
+            if ($bloccato->isGiftCardOrder()) {
+                throw new RuntimeException('Le gift card non si restituiscono: il codice ti è già stato consegnato.');
             }
 
             if ($bloccato->resoInCorso() !== null) {

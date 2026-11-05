@@ -366,6 +366,24 @@ GET  /profilo/abbonamenti                  pagina utente: elenco, importi, date,
 
 ---
 
+## Gift card (Shoppy Code)
+
+Rivendita di buoni di terzi nello shop, pagati 100% KY (1 KY = 1 € nominale), venditore sempre Knm srl.
+Manuale completo: `MANUALE_GIFT_CARD.md`.
+
+- Codice in `app/Services/GiftCards/` (driver generico `GiftCardDriver`, `ShoppyDriver`, `GiftCardPurchaseService`, `GiftCardPublisher`, `GiftCardCatalogSync`, `GiftCardPricing`, `GiftCardAlerts`), config in `config/giftcards.php`.
+- Tabelle generiche: `gift_card_providers/products/orders/vouchers`. Admin: `/admin/gift-card` (`Admin\GiftCardAdminController`, middleware `backoffice` + `hasFullBackofficeAccess()`).
+- **Un solo imbuto**: `OrderService::place()` con `?int $prezzoGiftCardKy` (ammesso solo per un annuncio gift card con `permettiGiftCard: true`). Mai addebitare le card altrove.
+- Rimborso automatico SOLO su rifiuto definitivo del fornitore (`!ambiguous && !retryable`); timeout/5xx/409/429 lasciano l'ordine `pending` e `giftcards:reconcile` riprova con la stessa idempotency key.
+- Il codice/PIN sta solo nella mail e nella pagina ordine, mai in notifiche `database`, log o pannello admin.
+- Scheduler: `giftcards:reconcile` (5 min), `giftcards:check-balance` (ora), `giftcards:sync` (04:10), `giftcards:reconcile-provider` (05:10, conti vs `/transactions`).
+- Foto contabile per acquisto su `gift_card_orders` (premi guadagnati/usati, margine, IVA); `GiftCardOrder::marginCents()` = (nominale − costo) + premi. Premi spesi solo con `GIFTCARD_USE_REWARDS=true`. Giacenza controllata prima di addebitare.
+- Pannello a 3 schede: catalogo (`GiftCardAdminController`), **report** + dettaglio acquisto + **opzioni** (`GiftCardReportController`, `/admin/gift-card/report|acquisti/{id}|opzioni`). Le opzioni (premi, soglia saldo, silenzio avvisi, giorni riconciliazione) stanno in `gift_card_settings` e si leggono SOLO via `GiftCardSettings::…()` (DB vince, poi `config/giftcards.php`; senza tabella valgono i default). Ogni modifica → AuditLog `giftcard.setting_changed`; ogni CSV → `giftcard.report_exported`.
+- Card variabili: `GiftCardPurchaseService::quote()` valida min/max e passo (`variable_step_cents`); il prezzo del listing è quello del minimo.
+- Test in `tests/Feature/GiftCards/`. In produzione le tabelle si creano via SQL (`migrazione_prod_2026-11-04_gift_card.sql`).
+
+---
+
 ## Jobs in coda
 
 | Job | Frequenza consigliata |
@@ -452,6 +470,7 @@ resources/views/
 | `vite.config.js` | Entry points: `app.css`, `app.js`, `ky-payment-request.js` |
 | `.env.example` | Template configurazione completo con commenti |
 | `DEPLOY.md` | Istruzioni deploy produzione |
+| `MANUALE_GIFT_CARD.md` | Gift card Shoppy: regole, pannello admin, rollout |
 | `REVERB_SETUP.md` | Setup WebSocket Reverb |
 | `MYSQL_SETUP.md` | Migrazione SQLite → MySQL |
 

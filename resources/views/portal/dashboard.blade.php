@@ -168,6 +168,9 @@
 </script>
 @endif
 
+{{-- Come funziona la quota di iscrizione (visibile solo a chi la deve ancora) --}}
+@include('portal.partials.registration-fee-howto')
+
 {{-- Banner contratto da firmare (utenti esistenti che possono posticipare) --}}
 {{-- 2026-09-03: la seconda condizione copre la RIFIRMA — chi ha firmato una
      versione ormai superata ha contract_signed_at valorizzato, quindi con la
@@ -804,6 +807,65 @@
         </a>
     </div>
 </section>
+
+{{-- ══════════════════════════════════════════════════
+     ACQUISTI DA CONFERMARE — un'applicazione del circuito (es. Kosmoshop)
+     aspetta il OK dell'utente. Volutamente piu' appariscente del resto:
+     finche' non conferma non e' stato addebitato niente e la richiesta scade.
+══════════════════════════════════════════════════ --}}
+@php
+    $shopConfirmations = $pendingShopConfirmations ?? collect();
+@endphp
+@if($shopConfirmations->isNotEmpty())
+<div style="margin-bottom:18px;">
+    @foreach($shopConfirmations as $conf)
+        @php
+            $confPr     = $conf->paymentRequest;
+            $confSeller = $confPr->toAccount?->company?->name ?? $confPr->toAccount?->display_name ?? 'il venditore';
+        @endphp
+        <section class="card" style="border:3px solid #dc2626;border-radius:var(--radius);padding:0;overflow:hidden;margin-bottom:12px;box-shadow:0 0 0 4px rgba(220,38,38,.12);">
+            <div style="background:#dc2626;color:#fff;padding:10px 16px;font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;">
+                🔔 Serve la tua conferma — il pagamento non è ancora stato fatto
+            </div>
+            <div style="padding:16px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+                <div style="min-width:0;flex:1 1 220px;">
+                    <div style="font-size:14px;color:var(--ink-muted);">
+                        {{ $conf->appName() }} vuole addebitarti, a favore di <strong style="color:var(--ink);">{{ $confSeller }}</strong>
+                    </div>
+                    <div style="font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1.1;margin:4px 0;">
+                        {{ ky_format($confPr->amount) }} <span style="font-size:18px;font-weight:600;color:var(--ink-muted);">KY</span>
+                    </div>
+                    <div style="font-size:13px;font-weight:700;color:#b91c1c;">
+                        Scade alle {{ $confPr->expires_at->format('H:i') }}
+                        (<span data-confirm-countdown="{{ $confPr->expires_at->timestamp }}">…</span>)
+                    </div>
+                </div>
+                <a href="{{ $confPr->payUrl() }}" class="cta" style="font-size:17px;padding:14px 26px;white-space:nowrap;">
+                    Conferma ora →
+                </a>
+            </div>
+        </section>
+    @endforeach
+</div>
+@push('scripts')
+<script>
+(function () {
+    const els = document.querySelectorAll('[data-confirm-countdown]');
+    if (!els.length) return;
+    function tick() {
+        const now = Math.floor(Date.now() / 1000);
+        els.forEach(function (el) {
+            const left = Math.max(0, parseInt(el.getAttribute('data-confirm-countdown'), 10) - now);
+            if (left <= 0) { el.textContent = 'scaduta'; return; }
+            el.textContent = 'ancora ' + String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
+        });
+        setTimeout(tick, 1000);
+    }
+    tick();
+})();
+</script>
+@endpush
+@endif
 
 {{-- ══════════════════════════════════════════════════
      SEZIONE "DA FARE" — Richieste in attesa

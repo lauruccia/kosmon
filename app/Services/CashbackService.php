@@ -60,6 +60,16 @@ class CashbackService
             return;
         }
 
+        // Le gift card non danno cashback (decisione di Laura, 04/11/2026): su
+        // una card il margine e' quello del fornitore, non c'e' niente da
+        // restituire, e il cashback su un buono si trasformerebbe in KY gratis.
+        if ($transfer->listing_id && \App\Models\Listing::query()
+            ->whereKey($transfer->listing_id)
+            ->where('external_source', 'giftcard')
+            ->exists()) {
+            return;
+        }
+
         // Il cashback va al pagante (from_account) — necessario per il targeting
         $beneficiary = Account::find($transfer->from_account_id);
         if (! $beneficiary) {

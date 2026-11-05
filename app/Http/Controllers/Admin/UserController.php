@@ -61,16 +61,25 @@ class UserController extends Controller
             ]);
 
         if ($search !== '') {
-            $usersQuery->where(function ($query) use ($search): void {
-                $query
-                    ->where('name', 'like', '%' . $search . '%')
-                    ->orWhere('email', 'like', '%' . $search . '%')
-                    ->orWhere('phone', 'like', '%' . $search . '%')
-                    ->orWhere('role', 'like', '%' . $search . '%')
-                    ->orWhereHas('company', function ($companyQuery) use ($search): void {
-                        $companyQuery->where('name', 'like', '%' . $search . '%');
-                    });
-            });
+            // Ogni parola digitata deve comparire in almeno un campo: così "paola mac"
+            // trova "Paola Macchioni" anche con spazi doppi/non separabili nel nome
+            // e con l'ordine delle parole invertito.
+            $terms = preg_split('/[\s\x{00A0}]+/u', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+            foreach ($terms as $term) {
+                $like = '%' . $term . '%';
+
+                $usersQuery->where(function ($query) use ($like): void {
+                    $query
+                        ->where('name', 'like', $like)
+                        ->orWhere('email', 'like', $like)
+                        ->orWhere('phone', 'like', $like)
+                        ->orWhere('role', 'like', $like)
+                        ->orWhereHas('company', function ($companyQuery) use ($like): void {
+                            $companyQuery->where('name', 'like', $like);
+                        });
+                });
+            }
         }
 
         if ($selectedRoleId > 0) {

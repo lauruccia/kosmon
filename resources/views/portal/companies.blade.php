@@ -1148,25 +1148,82 @@
         }
     }
 
+    // Il pulsante "Vicino a te" e' un interruttore: se la posizione e' attiva
+    // (o la ricerca e' in corso) un nuovo clic la disattiva e ripristina
+    // tutte le aziende, senza altre azioni. geoAttempted resta true cosi'
+    // riaprire la tab Mappa non la riattiva da sola.
+    var locateToken = 0;
+    var locating = false;
+
+    function clearLocation() {
+        locateToken++;
+        locating = false;
+        userPos = null;
+        showAllOverride = false;
+
+        var status = document.getElementById('dir-locate-status');
+        var btn = document.getElementById('dir-locate-btn');
+        var bar = document.getElementById('map-radius-bar');
+
+        if (btn) { btn.classList.remove('is-active'); btn.textContent = '📍 Vicino a te'; }
+        if (status) { status.textContent = ''; status.classList.remove('is-error'); }
+        if (bar) { bar.style.display = 'none'; }
+
+        if (map && userMarker) { map.removeLayer(userMarker); }
+        userMarker = null;
+
+        var list = document.getElementById('map-sidebar-list');
+        if (list) {
+            Array.prototype.forEach.call(list.querySelectorAll('.dir-map-sidebar-item'), function (el) {
+                el.style.display = '';
+                delete el.dataset.distanceKm;
+                var badge = el.querySelector('.dir-map-sidebar-distance');
+                if (badge) { badge.textContent = ''; }
+            });
+        }
+        if (markersLayer) {
+            Object.keys(markersById).forEach(function (id) {
+                var marker = markersById[id];
+                if (!markersLayer.hasLayer(marker)) { markersLayer.addLayer(marker); }
+            });
+        }
+        Array.prototype.forEach.call(document.querySelectorAll('#view-list .dir-distance-badge'), function (badge) {
+            badge.textContent = '';
+            badge.style.display = 'none';
+        });
+    }
+
     function locateMe() {
         var status = document.getElementById('dir-locate-status');
         var btn = document.getElementById('dir-locate-btn');
 
         geoAttempted = true;
 
+        // Gia' attivo o in corso: il clic lo spegne.
+        if (userPos || locating) {
+            clearLocation();
+            return;
+        }
+
         if (!('geolocation' in navigator)) {
             if (status) { status.textContent = 'Geolocalizzazione non supportata da questo browser.'; status.classList.add('is-error'); }
             return;
         }
 
+        var token = ++locateToken;
+        locating = true;
         if (btn) { btn.classList.add('is-active'); btn.textContent = '📍 Localizzazione…'; }
         if (status) { status.textContent = ''; status.classList.remove('is-error'); }
 
         navigator.geolocation.getCurrentPosition(function (pos) {
+            if (token !== locateToken) { return; }
+            locating = false;
             userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
             if (btn) { btn.textContent = '📍 Vicino a te ✓'; }
             applyDistances();
         }, function () {
+            if (token !== locateToken) { return; }
+            locating = false;
             if (btn) { btn.classList.remove('is-active'); btn.textContent = '📍 Vicino a te'; }
             if (status) { status.textContent = 'Non è stato possibile ottenere la tua posizione.'; status.classList.add('is-error'); }
         }, { timeout: 8000, maximumAge: 300000 });

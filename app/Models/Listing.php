@@ -142,6 +142,8 @@ class Listing extends Model
         'shipping_cost',
         'expires_at',
         'views_count',
+        'external_source',
+        'external_ref',
     ];
 
     protected $casts = [
@@ -420,6 +422,12 @@ class Listing extends Model
 
     // ── Prodotti variabili (fase D, 25/08/2026) ──────────────────────────────
 
+    /** L'ultima volta che il prodotto e' uscito/entrato in un file CSV (vedi ListingChangeTracker). */
+    public function exportMark(): HasOne
+    {
+        return $this->hasOne(ListingExportMark::class);
+    }
+
     public function variants(): HasMany
     {
         return $this->hasMany(ListingVariant::class)->orderBy('sort_order')->orderBy('id');
@@ -629,6 +637,28 @@ class Listing extends Model
     public function getDeliveryTypeLabelAttribute(): string
     {
         return self::DELIVERY_TYPES[$this->delivery_type] ?? ucfirst((string) $this->delivery_type);
+    }
+
+    /**
+     * true se questo prodotto e' una gift card di un fornitore (GiftCardPublisher).
+     * Le card si comprano SOLO dalla strada dedicata: ogni altra strada
+     * d'acquisto (carrello, "Compra ora", mandato) deve rifiutarle.
+     */
+    public function isGiftCard(): bool
+    {
+        return $this->external_source === 'giftcard';
+    }
+
+    /** Il prodotto del fornitore dietro a questa scheda (solo per le gift card). */
+    public function giftCardProduct(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(\App\Models\GiftCardProduct::class, 'listing_id');
+    }
+
+    /** La card si compra con un importo scelto dal cliente? */
+    public function isGiftCardVariabile(): bool
+    {
+        return $this->isGiftCard() && (bool) $this->giftCardProduct?->value_is_variable;
     }
 
     /**

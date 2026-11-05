@@ -25,9 +25,20 @@
             <section class="card card-pad" style="text-align:center;">
                 <div style="font-size:56px;margin-bottom:12px;">✅</div>
                 <h3 style="margin-bottom:8px;">Già pagato</h3>
-                <p style="color:var(--text-muted);margin-bottom:24px;">Questa richiesta di pagamento è già stata saldata.</p>
-                @if($pr->return_url)
-                    <a href="{{ $pr->return_url }}" class="cta">Torna al negozio</a>
+                @php($returnToShop = $pr->returnUrlAfterPayment())
+                @if($returnToShop && session('pay_request_return_to_shop'))
+                    {{-- Appena pagato: si torna al negozio da soli. Il meta refresh e'
+                         una navigazione, non l'invio di un form, quindi la CSP
+                         form-action non lo ferma (vedi PaymentRequestController::pay). --}}
+                    @push('head')
+                        <meta http-equiv="refresh" content="2;url={{ $returnToShop }}">
+                    @endpush
+                    <p style="color:var(--text-muted);margin-bottom:24px;">Pagamento eseguito. Ti stiamo riportando al negozio…</p>
+                @else
+                    <p style="color:var(--text-muted);margin-bottom:24px;">Questa richiesta di pagamento è già stata saldata.</p>
+                @endif
+                @if($returnToShop)
+                    <a href="{{ $returnToShop }}" class="cta">Torna al negozio</a>
                 @else
                     <a href="{{ route('portal.dashboard') }}" class="cta">Vai al conto</a>
                 @endif
@@ -65,7 +76,22 @@
             {{-- Pagabile --}}
             <section class="card card-pad">
                 @if($mandateOrder ?? null)
-                    {{-- Un ordine di un'applicazione del circuito. Prima di
+                    {{-- Avviso d'azione, in cima a tutto: chi arriva qui deve capire
+                         in un secondo che il pagamento NON e' ancora partito e che
+                         tocca a lui, entro quando. --}}
+                    <div role="alert" style="background:#fef3c7;border:3px solid #f59e0b;border-radius:12px;padding:16px;margin-bottom:20px;text-align:center;">
+                        <div style="font-size:20px;font-weight:800;color:#92400e;margin-bottom:6px;">
+                            ⚠️ Serve la tua conferma
+                        </div>
+                        <div style="font-size:14px;color:#78350f;line-height:1.5;">
+                            <strong>Il pagamento non è ancora stato fatto.</strong>
+                            Premi <strong>«Conferma e paga»</strong> qui sotto per completare l'acquisto.
+                        </div>
+                        <div style="margin-top:8px;font-size:15px;font-weight:800;color:#b91c1c;">
+                            <span data-countdown>caricamento...</span>
+                        </div>
+                    </div>
+                                    {{-- Un ordine di un'applicazione del circuito. Prima di
                          qualsiasi cifra, l'utente deve sapere DUE cose: chi sta
                          chiedendo, e perché gliela stiamo chiedendo invece di
                          addebitare in automatico come al solito. Senza la
@@ -154,7 +180,7 @@
                             id="pay-btn"
                             onclick="this.disabled=true;this.textContent='Pagamento in corso...';this.form.submit();"
                         >
-                            Paga {{ ky_format($pr->amount) }} KY ora
+                            {{ ($mandateOrder ?? null) ? 'Conferma e paga' : 'Paga' }} {{ ky_format($pr->amount) }} KY {{ ($mandateOrder ?? null) ? '' : 'ora' }}
                         </button>
                     </form>
                     @if($pr->cancel_url)
@@ -236,22 +262,24 @@ initPayButton({
 <script>
 (function () {
     const expiresAt = {{ $pr->expires_at->timestamp }};
-    const el = document.getElementById('expiry-countdown');
-    if (!el) return;
+    const els = Array.from(document.querySelectorAll('#expiry-countdown, [data-countdown]'));
+    if (!els.length) return;
+    const isOrder = {{ ($mandateOrder ?? null) ? 'true' : 'false' }};
 
     function tick() {
         const left = Math.max(0, expiresAt - Math.floor(Date.now() / 1000));
         if (left <= 0) {
-            el.textContent = 'scaduto';
-            el.style.color = '#dc2626';
+            els.forEach(function (el) { el.textContent = 'scaduto'; el.style.color = '#dc2626'; });
             const btn = document.getElementById('pay-btn');
-            if (btn) { btn.disabled = true; btn.textContent = 'QR scaduto'; }
+            if (btn) { btn.disabled = true; btn.textContent = isOrder ? 'Conferma scaduta' : 'QR scaduto'; }
             return;
         }
         const mm = String(Math.floor(left / 60)).padStart(2, '0');
         const ss = String(left % 60).padStart(2, '0');
-        el.textContent = 'scade in ' + mm + ':' + ss;
-        if (left <= 60) el.style.color = '#dc2626';
+        els.forEach(function (el) {
+            el.textContent = (isOrder && el.hasAttribute('data-countdown') ? 'Hai ancora ' + mm + ':' + ss + ' per confermare' : 'scade in ' + mm + ':' + ss);
+            if (left <= 60) el.style.color = '#dc2626';
+        });
         setTimeout(tick, 1000);
     }
     tick();

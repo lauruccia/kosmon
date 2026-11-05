@@ -335,6 +335,43 @@ class RegistrationFeeTest extends TestCase
         $this->actingAs($utente)->get('/movimenti')->assertOk();
     }
 
+    // Blocco «Come funziona la quota» in dashboard (05/11/2026).
+
+    public function test_la_dashboard_spiega_le_due_strade_con_gli_importi_veri(): void
+    {
+        [$utente] = $this->makePrivateConQuota(0);
+        SystemSetting::userLimitDefaults()->forceFill(['registration_fee_ky_credit_cents' => self::QUOTA])->save();
+
+        $this->actingAs($utente)->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Come funziona la quota di iscrizione')
+            ->assertSee('In euro:')
+            ->assertSee('Con il saldo KY:')
+            ->assertSee('+30,00 KY')
+            ->assertSee('&minus;30,00 KY', escape: false);
+    }
+
+    public function test_la_dashboard_non_promette_ky_se_la_restituzione_e_zero(): void
+    {
+        [$utente] = $this->makePrivateConQuota(0);
+        SystemSetting::userLimitDefaults()->forceFill(['registration_fee_ky_credit_cents' => 0])->save();
+
+        $this->actingAs($utente)->get('/dashboard')
+            ->assertOk()
+            ->assertSee('nessun KY viene aggiunto al conto')
+            ->assertDontSee('+30,00 KY');
+    }
+
+    public function test_la_dashboard_di_chi_non_deve_niente_non_ha_il_blocco(): void
+    {
+        [$vecchio] = $this->makePrivate(0);
+        $this->attivaQuota();
+
+        $this->actingAs($vecchio)->get('/dashboard')
+            ->assertOk()
+            ->assertDontSee('Come funziona la quota di iscrizione');
+    }
+
     public function test_con_la_quota_da_saldare_non_si_puo_inviare_ky(): void
     {
         [$utente] = $this->makePrivateConQuota(0);

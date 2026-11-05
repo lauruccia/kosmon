@@ -194,6 +194,12 @@ class MandateController extends Controller
             return $this->jsonNoStore($body, 402);
         }
 
+        // L'utente non deve dipendere dal fatto che l'applicazione lo porti sul
+        // link: gli arriva anche una notifica (campanella, push, email). Si
+        // invia a risposta già partita, così una posta lenta non allunga il
+        // checkout, e il metodo non lancia mai.
+        app()->terminating(fn () => $this->mandates->notifyConfirmationNeeded($riga, 'requested'));
+
         $body['payment_request_uuid']    = $richiesta->uuid;
         $body['confirmation_url']        = $richiesta->payUrl();
         $body['confirmation_expires_at'] = $richiesta->expires_at->toIso8601String();

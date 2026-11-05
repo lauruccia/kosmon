@@ -14,7 +14,9 @@
     // con le taglie restano fuori di proposito — la taglia va scelta, e si
     // sceglie nella scheda.
     $siPuoAggiungere = function ($listing) use ($ioSonoSospeso, $miaAzienda) {
+        // Le gift card non vanno nel carrello: si comprano dalla loro scheda.
         return $listing->status === 'active'
+            && ! $listing->isGiftCard()
             && ! $listing->has_variants
             && $listing->isInStock()
             && ! $ioSonoSospeso
@@ -184,7 +186,7 @@
                     <button type="submit" class="cta buy" style="width:100%;">Aggiungi al carrello</button>
                 </form>
                 @else
-                <a class="cta" style="width:100%;text-align:center;" href="{{ route('portal.shop.show', $listing) }}">Vedi il prodotto</a>
+                <a class="cta" style="width:100%;text-align:center;" href="{{ route('portal.shop.show', $listing) }}">{{ $listing->isGiftCard() ? 'Vedi la card' : 'Vedi il prodotto' }}</a>
                 @endif
             </x-slot:actions>
         </x-shop.product-card>
@@ -227,7 +229,7 @@
                     </form>
                     <a class="cta secondary" href="{{ route('portal.shop.show', $listing) }}">Vedi</a>
                 @else
-                    <a class="cta" style="flex:1;text-align:center;" href="{{ route('portal.shop.show', $listing) }}">Vedi il prodotto</a>
+                    <a class="cta" style="flex:1;text-align:center;" href="{{ route('portal.shop.show', $listing) }}">{{ $listing->isGiftCard() ? 'Vedi la card' : 'Vedi il prodotto' }}</a>
                 @endif
             @else
                 <span class="listing-hidden-note">Non visibile al pubblico</span>

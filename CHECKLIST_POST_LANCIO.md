@@ -37,6 +37,14 @@ Priorita: **A** = alta · **M** = media · **B** = bassa · **OPZ** = opzionale
 - [ ] **Integrita contabile** — verifica oraria `accounting:verify-integrity --quick` attiva + dead-man's switch in `/health`: controllare che l'heartbeat sia aggiornato (cron vivo).
 - [ ] **Cron cPanel** — confermare schedulazione: pagamenti programmati (ogni minuto), rate (ogni ora), alert saldo, expire richieste (5 min), resoconti mensili (1 del mese).
 
+## 5b. Gift card (Shoppy)
+
+- [ ] **(A) Provare `migrazione_prod_2026-11-04_gift_card.sql` su MySQL** (mai eseguito) e fare il primo acquisto vero con una card economica.
+- [ ] **(A) Fido e gift card** — il cliente può pagare col fido ma Knm srl paga euro veri: decidere se limitarlo (interruttore non costruito).
+- [ ] **(M) Chiave di idempotenza Shoppy** — chiedere per quanto tempo la ricordano.
+- [ ] **(M) Importi con centesimi** — chiedere a Shoppy se li accetta (oggi passo = euro interi).
+- [ ] **(OPZ) Flusso B** — API lato KMoney per Shoppy (login, codici 30/60/90/120 KY), rimandato.
+
 ## 6. Realtime (opzionale, futuro)
 
 - [ ] **(OPZ) Attivare Pusher** — se vuoi notifiche live istantanee: chiavi in `.env.production` (`VITE_PUSHER_APP_KEY`/`VITE_PUSHER_APP_CLUSTER`), `BROADCAST_CONNECTION=pusher` + `PUSHER_*` nel `.env` prod, poi `npm run build` + commit `public/build`. Codice gia predisposto (bootstrap.js, config/broadcasting.php).

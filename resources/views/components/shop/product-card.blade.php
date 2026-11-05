@@ -82,6 +82,9 @@
         </div>
 
         <div class="product-price-row">
+            @if($listing->isGiftCard() && $listing->isGiftCardVariabile())
+                <small style="color:var(--ink-muted);margin-right:4px;">da</small>
+            @endif
             <x-shop.price :amount="$prezzo" :old="$prezzoVec" />
             @if($mixDaMostrare)
                 <x-shop.mix-badge :label="$etichetta" :style="$stileMix" />

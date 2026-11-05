@@ -86,6 +86,24 @@ class PortalController extends Controller
             ->orderByDesc('created_at')
             ->get();
 
+        // Acquisti di un'applicazione del circuito (es. Kosmoshop) che aspettano
+        // il OK dell'utente: stesso "Da fare" delle richieste, perche' chi chiude
+        // la scheda del checkout non deve perdere la conferma. Se qualcosa va
+        // storto (tabella assente su un server non ancora aggiornato) la
+        // dashboard resta quella di sempre.
+        try {
+            $pendingShopConfirmations = \App\Models\MandatePaymentRequest::query()
+                ->whereNull('confirmed_at')
+                ->whereHas('mandate', fn ($q) => $q->where('user_id', $currentUser->id))
+                ->whereHas('paymentRequest', fn ($q) => $q->where('status', 'pending')->where('expires_at', '>', now()))
+                ->with('paymentRequest.toAccount.company')
+                ->get()
+                ->sortBy(fn ($r) => $r->paymentRequest->expires_at)
+                ->values();
+        } catch (\Throwable $e) {
+            $pendingShopConfirmations = collect();
+        }
+
         if ($this->isDelegateView($currentUser, $currentAccount)) {
             $dailySpent = Transfer::query()
                 ->where('from_account_id', $currentAccount->id)
@@ -216,6 +234,7 @@ class PortalController extends Controller
             'subaccounts' => $rootAccount->childAccounts()->with('managedUsers')->orderBy('id')->get(),
             'canManageSubaccounts' => $currentUser->canCreateSubaccountsFor($rootAccount),
             'pendingIncomingRequests' => $pendingIncomingRequests,
+            'pendingShopConfirmations' => $pendingShopConfirmations,
             'income30'   => $income30,
             'expense30'  => $expense30,
             'incomeTrend'  => $incomeTrend,

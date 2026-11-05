@@ -75,6 +75,23 @@
             @endif
         </section>
 
+        {{-- ── Gift card: il codice sta nella sua pagina, non qui ────────── --}}
+        @if(! $eVenditore && ($gcOrdine = $order->giftCardOrder))
+        <section class="card light-card">
+            <span class="eyebrow">Gift card</span>
+            <h3 style="font-size:17px;font-weight:700;color:var(--ink);margin:4px 0 8px;">Il tuo codice</h3>
+            @if($gcOrdine->status === \App\Models\GiftCardOrder::STATUS_COMPLETED)
+                <p class="subtle" style="font-size:13px;margin:0 0 12px;">La card è pronta. Il codice è anche nella mail che ti abbiamo inviato.</p>
+                <a class="cta" href="{{ route('portal.giftcards.voucher', $order) }}">Vedi codice e istruzioni</a>
+            @elseif($gcOrdine->status === \App\Models\GiftCardOrder::STATUS_REFUNDED)
+                <p class="subtle" style="font-size:13px;margin:0;">La card non è stata emessa e i tuoi KY ti sono stati restituiti.</p>
+            @else
+                <p class="subtle" style="font-size:13px;margin:0 0 12px;">Stiamo preparando la tua card: il codice comparirà nella sua pagina entro pochi minuti.</p>
+                <a class="cta secondary" href="{{ route('portal.giftcards.voucher', $order) }}">Apri la pagina della card</a>
+            @endif
+        </section>
+        @endif
+
         {{-- ── Dove va ───────────────────────────────────────────────────── --}}
         @if($order->richiedeSpedizione())
         <section class="card light-card">

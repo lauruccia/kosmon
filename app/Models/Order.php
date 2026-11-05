@@ -262,6 +262,12 @@ class Order extends Model
         return $this->belongsTo(User::class, 'buyer_user_id');
     }
 
+    /** L'acquisto presso il fornitore, se l'ordine e' una gift card. */
+    public function giftCardOrder(): HasOne
+    {
+        return $this->hasOne(\App\Models\GiftCardOrder::class, 'order_id');
+    }
+
     /** Il movimento KY che ha pagato questo ordine. */
     public function transfer(): HasOne
     {
@@ -505,6 +511,11 @@ class Order extends Model
      */
     public function puoChiedereReso(): bool
     {
+        // Una gift card e' un codice consegnato: non c'e' niente da rendere.
+        if ($this->isGiftCardOrder()) {
+            return false;
+        }
+
         if (! $this->isSpedito()) {
             return false;
         }
@@ -516,6 +527,12 @@ class Order extends Model
         $scadenza = $this->scadenzaReso();
 
         return $scadenza !== null && $scadenza->isFuture();
+    }
+
+    /** L'ordine e' una gift card (ha un acquisto presso un fornitore)? */
+    public function isGiftCardOrder(): bool
+    {
+        return \App\Models\GiftCardOrder::query()->where('order_id', $this->id)->exists();
     }
 
     /** La pratica di reso aperta, se ce n'e' una. */

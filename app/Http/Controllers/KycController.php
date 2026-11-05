@@ -118,7 +118,7 @@ class KycController extends Controller
     /**
      * Download sicuro di un documento (solo per l'azienda proprietaria o admin).
      */
-    public function download(Request $request, KycDocument $kycDocument): Response|RedirectResponse
+    public function download(Request $request, KycDocument $kycDocument): \Symfony\Component\HttpFoundation\BinaryFileResponse|RedirectResponse
     {
         $user = $request->user();
 

@@ -311,6 +311,7 @@ Spunta ogni punto prima di puntare il DNS:
 - [ ] Log di errore puliti: `tail -f storage/logs/laravel.log`
 - [ ] DNS puntato al server Forge
 - [ ] Record MX / SPF / DKIM configurati per il dominio email mittente
+- [ ] Gift card (se attive): `SHOPPY_*` di produzione, `GIFTCARD_SELLER_COMPANY_ID`, scheduler `schedule:run` ogni minuto, saldo euro Shoppy caricato — checklist completa in `MANUALE_GIFT_CARD.md` §8
 
 ---
 

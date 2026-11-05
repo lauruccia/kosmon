@@ -401,9 +401,30 @@ class CartController extends Controller
             return $this->tornaIndietro($e, $listing, conInput: false);
         }
 
+        // Card a importo variabile: l'importo scelto si valida QUI, con lo
+        // stesso calcolo che userà l'addebito, e il totale mostrato in cassa è
+        // quello vero. Un importo fuori dai limiti riporta alla scheda.
+        $importoGc = null;
+        $schedaPerIlConto = $listing;
+        if ($listing->isGiftCardVariabile()) {
+            try {
+                $importoGc = $this->importoGiftCard($request);
+                $preventivo = app(\App\Services\GiftCards\GiftCardPurchaseService::class)->quote($listing, $importoGc);
+            } catch (\RuntimeException $e) {
+                return redirect()->route('portal.shop.show', $listing)->withInput()->with('portal_error', $e->getMessage());
+            }
+
+            // Una copia SOLO in memoria, col prezzo dell'importo: serve a far
+            // calcolare il totale alla cassa e non viene mai salvata.
+            $schedaPerIlConto = clone $listing;
+            $schedaPerIlConto->price_ky = $preventivo['ky'];
+            $schedaPerIlConto->setRelation('activeOffer', null);
+        }
+
         $parametri = array_filter([
             'variant_id' => $variante?->id,
             'quantity'   => $quantita,
+            'importo'    => $importoGc !== null ? \App\Services\GiftCards\Money::toDecimalString($importoGc) : null,
         ]);
 
         // Arrivato in POST dal form della pagina prodotto: si rimbalza in GET
@@ -413,7 +434,7 @@ class CartController extends Controller
             return redirect()->route('portal.shop.buy.form', array_merge(['listing' => $listing->id], $parametri));
         }
 
-        $gruppi = $this->gruppiPerAcquistoImmediato($listing, $variante, $quantita);
+        $gruppi = $this->gruppiPerAcquistoImmediato($schedaPerIlConto, $variante, $quantita);
 
         // Le stesse guardie del carrello. Non sono la difesa vera - quella
         // resta dentro OrderService::place(), che rilegge tutto sotto lock -
@@ -442,7 +463,9 @@ class CartController extends Controller
             // Combinazione e quantita' viaggiano nascoste nel form: il POST
             // deve poter rifare da solo la riga, senza fidarsi di niente che
             // non sia stato rivalidato.
-            'campiNascosti'     => $parametri,
+            'campiNascosti'     => $listing->isGiftCard()
+                ? array_merge($parametri, ['gc_key' => (string) \Illuminate\Support\Str::uuid()])
+                : $parametri,
         ]);
     }
 
@@ -473,6 +496,17 @@ class CartController extends Controller
             return $this->tornaIndietro($e, $listing, conInput: true);
         }
 
+        // Le gift card hanno la loro strada: pagamento + acquisto del codice.
+        if ($listing->isGiftCard()) {
+            try {
+                $importoGc = $listing->isGiftCardVariabile() ? $this->importoGiftCard($request) : null;
+            } catch (\RuntimeException $e) {
+                return redirect()->route('portal.shop.show', $listing)->with('portal_error', $e->getMessage());
+            }
+
+            return $this->acquistaGiftCard($request, $listing, $account, $user, $quantita, $importoGc);
+        }
+
         try {
             $indirizzoScelto = $this->risolviIndirizzo($request, $account, $validated);
         } catch (\RuntimeException $e) {
@@ -500,6 +534,69 @@ class CartController extends Controller
         return redirect()
             ->route('portal.cart.thanks', ['ids' => $ordine->uuid])
             ->with('portal_success', 'Ordine completato: ' . ky_format((int) $ordine->total_ky) . ' KY pagati.');
+    }
+
+    /**
+     * Acquisto di una gift card: paga in KY e ottiene il codice dal fornitore.
+     * Il prodotto non e' mai spedito e non ha varianti: niente indirizzo.
+     */
+    private function acquistaGiftCard(Request $request, Listing $listing, Account $account, \App\Models\User $user, int $quantita, ?int $importoCents = null): RedirectResponse
+    {
+        if ($quantita !== 1) {
+            return back()->with('portal_error', 'Le gift card si acquistano una alla volta.');
+        }
+
+        try {
+            $gc = app(\App\Services\GiftCards\GiftCardPurchaseService::class)->buy(
+                $account,
+                $user,
+                $listing,
+                (string) $request->input('gc_key'),
+                $request->ip(),
+                $importoCents,
+            );
+        } catch (\RuntimeException $e) {
+            return redirect()->route('portal.shop.show', $listing)->with('portal_error', $e->getMessage());
+        }
+
+        $ordine = Order::query()->find($gc->order_id);
+
+        return match ($gc->status) {
+            \App\Models\GiftCardOrder::STATUS_COMPLETED => redirect()
+                ->route('portal.giftcards.voucher', $ordine)
+                ->with('portal_success', 'Card acquistata: ' . ky_format((int) $gc->ky_charged_cents) . ' KY pagati. Il tuo codice è qui sotto.'),
+            \App\Models\GiftCardOrder::STATUS_REFUNDED => redirect()
+                ->route('portal.shop.show', $listing)
+                ->with('portal_error', 'La card non è stata emessa e i tuoi KY ti sono stati restituiti. Riprova più tardi.'),
+            \App\Models\GiftCardOrder::STATUS_FAILED => redirect()
+                ->route('portal.giftcards.voucher', $ordine)
+                ->with('portal_error', 'La card non è stata emessa. Il rimborso dei tuoi KY è in corso e comparirà nei Movimenti.'),
+            default => redirect()
+                ->route('portal.giftcards.voucher', $ordine)
+                ->with('portal_success', 'Pagamento ricevuto: stiamo preparando la tua card. Il codice comparirà in questa pagina entro pochi minuti.'),
+        };
+    }
+
+    /**
+     * L'importo scelto per una card a importo variabile, in centesimi di euro.
+     * Accetta la virgola o il punto ("25", "25,50"). I limiti e il passo li
+     * controlla GiftCardPurchaseService::quote(), non qui.
+     *
+     * @throws \RuntimeException con un messaggio gia' pronto per l'utente
+     */
+    private function importoGiftCard(Request $request): int
+    {
+        $grezzo = trim(str_replace(',', '.', (string) $request->input('importo')));
+
+        if ($grezzo === '') {
+            throw new \RuntimeException('Scegli l\'importo della card.');
+        }
+
+        try {
+            return \App\Services\GiftCards\Money::scaled($grezzo);
+        } catch (\InvalidArgumentException) {
+            throw new \RuntimeException('L\'importo non è valido: scrivi un numero, per esempio 25.');
+        }
     }
 
     /**

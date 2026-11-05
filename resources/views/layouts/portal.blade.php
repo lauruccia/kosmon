@@ -491,43 +491,146 @@
         .nav-group { display: grid; gap: 1px; }
         .nav-group + .nav-group { margin-top: 4px; }
 
+        /* 05/11/2026 - leggibilita' del menu: il gruppo (PAGA, INCASSA...) deve
+           sembrare una cartella, non una voce come le altre. Intestazione "a
+           pillola" con il chevron in un cerchietto, il gruppo aperto si accende,
+           i figli stanno su una linea verticale con icone piu' piccole. */
         .nav-group-btn {
             display: flex; align-items: center; gap: 10px;
-            width: 100%; background: none; border: none; cursor: pointer;
-            padding: 8px 10px; border-radius: 10px;
-            color: rgba(255,255,255,.55); font-size: 11px; font-weight: 700;
+            width: 100%; cursor: pointer;
+            padding: 7px 10px; border-radius: 11px;
+            background: rgba(255,255,255,.045);
+            border: 1px solid rgba(255,255,255,.08);
+            color: rgba(255,255,255,.72); font-size: 11.5px; font-weight: 800;
             text-transform: uppercase; letter-spacing: .1em;
-            transition: background .15s, color .15s;
+            transition: background .15s, color .15s, border-color .15s;
         }
-        .nav-group-btn:hover { background: rgba(255,255,255,.06); color: rgba(255,255,255,.85); }
-        .nav-group-btn.open   { color: rgba(255,255,255,.85); }
+        .nav-group-btn:hover { background: rgba(255,255,255,.09); color: #fff; }
+        .nav-group-btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+        .nav-group-btn.open {
+            background: rgba(59,130,246,.16);
+            border-color: rgba(96,165,250,.38);
+            color: #fff;
+        }
         .nav-group-btn-label  { flex: 1; text-align: left; }
+        /* chevron disegnato in CSS: ">" da chiuso, "v" da aperto */
         .nav-group-arrow {
-            width: 16px; height: 16px; border-radius: 4px;
+            width: 22px; height: 22px; border-radius: 999px;
             display: grid; place-items: center;
-            font-size: 9px; transition: transform .2s;
-            color: rgba(255,255,255,.35);
+            font-size: 0; /* nasconde il testo ▶ del markup */
+            background: rgba(255,255,255,.12);
+            transition: background .15s;
         }
-        .nav-group-btn.open .nav-group-arrow { transform: rotate(90deg); color: rgba(255,255,255,.65); }
+        .nav-group-arrow::before {
+            content: ''; width: 6px; height: 6px;
+            border-right: 2px solid rgba(255,255,255,.9);
+            border-bottom: 2px solid rgba(255,255,255,.9);
+            transform: rotate(-45deg) translate(-1px, -1px);
+            transition: transform .2s;
+        }
+        .nav-group-btn.open .nav-group-arrow { background: #3b82f6; }
+        .nav-group-btn.open .nav-group-arrow::before { transform: rotate(45deg) translate(-1px, -1px); }
+        /* quante voci contiene, visibile solo da chiuso */
+        .nav-group-count {
+            min-width: 20px; height: 18px; padding: 0 6px; border-radius: 999px;
+            display: inline-flex; align-items: center; justify-content: center;
+            background: rgba(255,255,255,.12); color: rgba(255,255,255,.8);
+            font-size: 10.5px; font-weight: 700; letter-spacing: 0;
+        }
+        .nav-group-btn.open .nav-group-count { display: none; }
+        /* gruppo chiuso che contiene la pagina corrente: puntino */
+        .nav-group-btn.has-active:not(.open) .nav-group-btn-label::after {
+            content: ''; display: inline-block; width: 7px; height: 7px;
+            margin-left: 8px; border-radius: 50%; background: #60a5fa;
+            vertical-align: middle; box-shadow: 0 0 0 3px rgba(96,165,250,.25);
+        }
 
         .nav-group-items {
             display: grid; gap: 2px;
             overflow: hidden;
             max-height: 0;
+            margin-left: 20px;
             transition: max-height .22s ease, opacity .18s;
             opacity: 0;
         }
         .nav-group-items.open {
-            max-height: 600px;
+            max-height: 1600px;
             opacity: 1;
+            margin-top: 3px; padding: 2px 0 4px 8px;
+            border-left: 2px solid rgba(96,165,250,.35);
         }
-        /* sub-links rientrati */
+        /* figli: piu' piccoli e leggeri delle voci di primo livello, icona senza tessera */
         .nav-group-items .sidebar-link {
-            padding-left: 16px; font-size: 13px;
+            padding: 7px 8px; font-size: 13px; font-weight: 500;
+            color: rgba(255,255,255,.72);
         }
         .nav-group-items .sidebar-link .nav-icon {
-            width: 24px; height: 24px; border-radius: 7px; font-size: 9px;
+            width: 22px; height: 22px; border-radius: 6px; font-size: 13px;
+            background: transparent;
         }
+        .nav-group-items .sidebar-link.active { font-weight: 700; background: rgba(59,130,246,.22); }
+        .nav-group-items .sidebar-link.active .nav-icon { background: transparent; }
+
+        /* 05/11/2026 - menu ADMIN: stessa lingua del menu utente. Le voci
+           secondarie (.sidebar-nav-group dopo un .sidebar-link) si chiudono sotto
+           la voce madre, con chevron, conteggio e linea verticale. La classe
+           is-collapsible la mette lo script: senza JS il menu resta tutto aperto. */
+        .sidebar-nav-group.is-collapsible {
+            margin: 0 0 4px 20px; padding: 2px 0 4px 8px;
+            border-top: 0; border-left: 2px solid rgba(96,165,250,.35);
+        }
+        .sidebar-nav-group.is-collapsible.is-closed { display: none; }
+        .sidebar-nav-group.is-redundant { display: none; } /* una sola voce che porta alla stessa pagina della madre */
+        .sidebar-nav-group.is-collapsible .subnav-icon { display: none; } /* le sigle a 2 lettere non si capivano */
+        .sidebar-nav-group.is-collapsible .sidebar-sublink {
+            padding: 7px 8px; font-size: 13px; font-weight: 500;
+            color: rgba(255,255,255,.72);
+        }
+        .sidebar-nav-group.is-collapsible .sidebar-sublink:hover { color: #fff; }
+        .sidebar-nav-group.is-collapsible .sidebar-sublink.active {
+            font-weight: 700; color: #fff; background: rgba(59,130,246,.22);
+        }
+        .sidebar-link.has-sub.sub-open:not(.active) { background: rgba(59,130,246,.12); color: #fff; }
+        .nav-sub-count {
+            margin-left: auto; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 999px;
+            display: inline-flex; align-items: center; justify-content: center;
+            background: rgba(255,255,255,.12); color: rgba(255,255,255,.8);
+            font-size: 10.5px; font-weight: 700;
+        }
+        .sidebar-link.has-sub.sub-open .nav-sub-count { display: none; }
+        .nav-sub-toggle {
+            flex-shrink: 0; width: 22px; height: 22px; border-radius: 999px;
+            display: grid; place-items: center; cursor: pointer;
+            background: rgba(255,255,255,.12); transition: background .15s;
+        }
+        .sidebar-link.has-sub.sub-open .nav-sub-count + .nav-sub-toggle,
+        .sidebar-link.has-sub.sub-open .nav-sub-toggle { margin-left: auto; }
+        .nav-sub-toggle:hover { background: rgba(255,255,255,.22); }
+        .nav-sub-toggle:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+        .nav-sub-toggle::before {
+            content: ''; width: 6px; height: 6px;
+            border-right: 2px solid rgba(255,255,255,.9);
+            border-bottom: 2px solid rgba(255,255,255,.9);
+            transform: rotate(-45deg) translate(-1px, -1px);
+            transition: transform .2s;
+        }
+        .sidebar-link.sub-open .nav-sub-toggle { background: #3b82f6; }
+        .sidebar-link.sub-open .nav-sub-toggle::before { transform: rotate(45deg) translate(-1px, -1px); }
+        /* gruppo chiuso che contiene la pagina corrente: puntino */
+        .sidebar-link.has-sub.sub-has-active:not(.sub-open) > span:nth-child(2)::after {
+            content: ''; display: inline-block; width: 7px; height: 7px;
+            margin-left: 8px; border-radius: 50%; background: #60a5fa;
+            vertical-align: middle; box-shadow: 0 0 0 3px rgba(96,165,250,.25);
+        }
+
+        /* 05/11/2026 - menu ADMIN raggruppato: le voci hanno ancora la tessera con
+           la sigla (US, AC, LM...), quindi dentro ai gruppi la tessera resta. */
+        .nav-group-admin .nav-group-items .sidebar-link .nav-icon {
+            width: 26px; height: 26px; border-radius: 8px; font-size: 9.5px;
+            background: rgba(255,255,255,.1);
+        }
+        .nav-group-admin .nav-group-items .sidebar-link.active .nav-icon { background: var(--primary); }
+        .nav-group-items .sidebar-nav-group.is-collapsible { margin-left: 14px; }
 
         /* Links */
         .sidebar-link, .sidebar-sublink {
@@ -1440,6 +1543,18 @@
             html.nav-rail .sidebar-link,
             html.nav-rail .nav-group-btn { justify-content: center; padding-left: 4px; padding-right: 4px; position: relative; }
             html.nav-rail .nav-group-items .sidebar-link { padding-left: 4px; }
+            /* a icone il gruppo e' solo l'icona: via chevron, conteggio, linea dei figli */
+            html.nav-rail .nav-group-count { display: none; }
+            html.nav-rail .nav-sub-count,
+            html.nav-rail .nav-sub-toggle { display: none; }
+            html.nav-rail .sidebar-nav-group.is-collapsible { display: none; }
+            html.nav-rail .nav-group-btn { padding: 4px; background: transparent; border-color: transparent; }
+            html.nav-rail .nav-group-btn.open { background: rgba(59,130,246,.16); border-color: rgba(96,165,250,.38); }
+            html.nav-rail .nav-group-items { margin-left: 0; }
+            html.nav-rail .nav-group-items.open { padding: 2px 0 4px 0; border-left: 0; }
+            html.nav-rail .nav-group-items .sidebar-link { padding: 4px; }
+            html.nav-rail .nav-group-items .sidebar-link .nav-icon { width: 30px; height: 30px; border-radius: 9px; font-size: 10px; background: rgba(255,255,255,.1); }
+            html.nav-rail .nav-group-items .sidebar-link.active .nav-icon { background: var(--primary); }
             html.nav-rail .sidebar-user { justify-content: center; }
 
             /* Il numerino del carrello non ha piu' una riga su cui stare:
@@ -1690,29 +1805,29 @@
                     <nav class="sidebar-nav">
                         @if ($isBackoffice)
                             @if($isFullBackoffice)
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'admin' ? 'active' : '' }}" href="{{ route('admin.dashboard') }}"><span class="nav-icon">SA</span><span>Bacheca</span></a>
+                            <a data-ag="_bacheca" data-ao="0" class="sidebar-link {{ ($activeNav ?? '') === 'admin' ? 'active' : '' }}" href="{{ route('admin.dashboard') }}"><span class="nav-icon">SA</span><span>Bacheca</span></a>
                             <div class="sidebar-nav-group">
                                 <a class="sidebar-sublink {{ ($activeNav ?? '') === 'admin' ? 'active' : '' }}" href="{{ route('admin.dashboard') }}"><span class="subnav-icon">OV</span><span>Panoramica</span></a>
                             </div>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'users' ? 'active' : '' }}" href="{{ route('admin.users.index') }}"><span class="nav-icon">US</span><span>Utenti</span></a>
+                            <a data-ag="persone" data-ao="1" class="sidebar-link {{ ($activeNav ?? '') === 'users' ? 'active' : '' }}" href="{{ route('admin.users.index') }}"><span class="nav-icon">US</span><span>Utenti</span></a>
                             <div class="sidebar-nav-group">
                                 <a class="sidebar-sublink {{ ($activeNav ?? '') === 'users' ? 'active' : '' }}" href="{{ route('admin.users.index') }}#create-user"><span class="subnav-icon">AN</span><span>Anagrafica</span></a>
                             </div>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'limits' ? 'active' : '' }}" href="{{ route('admin.limits.index') }}"><span class="nav-icon">LM</span><span>Limiti</span></a>
+                            <a data-ag="conti" data-ao="3" class="sidebar-link {{ ($activeNav ?? '') === 'limits' ? 'active' : '' }}" href="{{ route('admin.limits.index') }}"><span class="nav-icon">LM</span><span>Limiti</span></a>
                             <div class="sidebar-nav-group">
                                 <a class="sidebar-sublink {{ ($activeNav ?? '') === 'limits' ? 'active' : '' }}" href="{{ route('admin.limits.index') }}"><span class="subnav-icon">DF</span><span>Default</span></a>
                             </div>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'roles' ? 'active' : '' }}" href="{{ route('admin.roles.index') }}"><span class="nav-icon">RB</span><span>Ruoli</span></a>
+                            <a data-ag="persone" data-ao="2" class="sidebar-link {{ ($activeNav ?? '') === 'roles' ? 'active' : '' }}" href="{{ route('admin.roles.index') }}"><span class="nav-icon">RB</span><span>Ruoli</span></a>
                             <div class="sidebar-nav-group">
                                 <a class="sidebar-sublink {{ ($activeNav ?? '') === 'roles' ? 'active' : '' }}" href="{{ route('admin.roles.index') }}#create-role"><span class="subnav-icon">PM</span><span>Permessi</span></a>
                             </div>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'accounts' ? 'active' : '' }}" href="{{ route('admin.accounts.index') }}"><span class="nav-icon">AC</span><span>Conti</span></a>
+                            <a data-ag="conti" data-ao="1" class="sidebar-link {{ ($activeNav ?? '') === 'accounts' ? 'active' : '' }}" href="{{ route('admin.accounts.index') }}"><span class="nav-icon">AC</span><span>Conti</span></a>
                             @endif
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'companies' ? 'active' : '' }}" href="{{ route('admin.companies.index') }}"><span class="nav-icon">AZ</span><span>Aziende</span></a>
+                            <a data-ag="aziende" data-ao="1" class="sidebar-link {{ ($activeNav ?? '') === 'companies' ? 'active' : '' }}" href="{{ route('admin.companies.index') }}"><span class="nav-icon">AZ</span><span>Aziende</span></a>
                             <div class="sidebar-nav-group">
                                 <a class="sidebar-sublink {{ ($activeNav ?? '') === 'companies' ? 'active' : '' }}" href="{{ route('admin.companies.index') }}"><span class="subnav-icon">DR</span><span>Directory</span></a>
                             </div>
-                            <a class="sidebar-link {{ in_array($activeNav ?? '', ['admin-listings', 'admin-listing-orders', 'admin-listing-categories', 'admin-listing-offers']) ? 'active' : '' }}" href="{{ route('admin.listings.index') }}"><span class="nav-icon">🛒</span><span>Shop</span></a>
+                            <a data-ag="aziende" data-ao="2" class="sidebar-link {{ in_array($activeNav ?? '', ['admin-listings', 'admin-listing-orders', 'admin-listing-categories', 'admin-listing-offers']) ? 'active' : '' }}" href="{{ route('admin.listings.index') }}"><span class="nav-icon">🛒</span><span>Shop</span></a>
                             <div class="sidebar-nav-group">
                                 <a class="sidebar-sublink {{ ($activeNav ?? '') === 'admin-listings' ? 'active' : '' }}" href="{{ route('admin.listings.index') }}"><span class="subnav-icon">MD</span><span>Moderazione</span></a>
                                 @if($isFullBackoffice)
@@ -1733,14 +1848,14 @@
                                 <a class="sidebar-sublink {{ ($activeNav ?? '') === 'admin-listing-offers' ? 'active' : '' }}" href="{{ route('admin.listing-offers.index') }}"><span class="subnav-icon">OF</span><span>Offerte</span></a>
                             </div>
                             @if($isFullBackoffice)
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'transfers' ? 'active' : '' }}" href="{{ route('admin.transfers.index') }}"><span class="nav-icon">MV</span><span>Movimenti</span></a>
+                            <a data-ag="conti" data-ao="2" class="sidebar-link {{ ($activeNav ?? '') === 'transfers' ? 'active' : '' }}" href="{{ route('admin.transfers.index') }}"><span class="nav-icon">MV</span><span>Movimenti</span></a>
                             <div class="sidebar-nav-group">
                                 <a class="sidebar-sublink {{ ($activeNav ?? '') === 'transfers' ? 'active' : '' }}" href="{{ route('admin.transfers.index') }}"><span class="subnav-icon">ST</span><span>Storni</span></a>
                                 <a class="sidebar-sublink {{ ($activeNav ?? '') === 'report' ? 'active' : '' }}" href="{{ route('admin.report') }}"><span class="subnav-icon">RP</span><span>Rapporti</span></a>
                             </div>
                             @if(auth()->user()?->is_super_admin)
                             @if(config('kmoney.mlm_enabled'))
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'mlm' ? 'active' : '' }}" href="{{ route('admin.mlm.index') }}"><span class="nav-icon">MLM</span><span>MLM Agenti</span></a>
+                            <a data-ag="_mlm" data-ao="0" class="sidebar-link {{ ($activeNav ?? '') === 'mlm' ? 'active' : '' }}" href="{{ route('admin.mlm.index') }}"><span class="nav-icon">MLM</span><span>MLM Agenti</span></a>
                             <div class="sidebar-nav-group">
                                 <a class="sidebar-sublink" href="{{ route('admin.mlm.tree.roots') }}"><span class="subnav-icon">AB</span><span>Albero</span></a>
                                 <a class="sidebar-sublink" href="{{ route('admin.mlm.clients.assign-form') }}"><span class="subnav-icon">AC</span><span>Assegna clienti</span>
@@ -1765,15 +1880,15 @@
                                 </a>
                             </div>
                             @endif
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'audit' ? 'active' : '' }}" href="{{ route('admin.audit') }}"><span class="nav-icon">AL</span><span>Audit Log</span></a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'analytics' ? 'active' : '' }}" href="{{ route('admin.analytics') }}"><span class="nav-icon">&#128202;</span><span>Analytics</span></a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'circuito' ? 'active' : '' }}" href="{{ route('admin.circuito') }}"><span class="nav-icon">&#128280;</span><span>Circuito KY</span></a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'branding' ? 'active' : '' }}" href="{{ route('admin.branding') }}"><span class="nav-icon">&#127912;</span><span>Brand</span></a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'admin-nfc-cards' ? 'active' : '' }}" href="{{ route('admin.nfc-cards.index') }}"><span class="nav-icon">&#128246;</span><span>Card NFC</span></a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'admin-mandate-subscriptions' ? 'active' : '' }}" href="{{ route('admin.mandate-subscriptions.index') }}"><span class="nav-icon">AB</span><span>Abbonamenti portali</span></a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'webhook-deliveries' ? 'active' : '' }}" href="{{ route('admin.webhook-deliveries') }}">WD Log Webhook</a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'admin-sectors' ? 'active' : '' }}" href="{{ route('admin.sectors.index') }}"><span class="nav-icon">ST</span><span>Settori</span></a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'admin-credit-requests' ? 'active' : '' }}" href="{{ route('admin.credit-requests.index') }}">
+                            <a data-ag="sistema" data-ao="2" class="sidebar-link {{ ($activeNav ?? '') === 'audit' ? 'active' : '' }}" href="{{ route('admin.audit') }}"><span class="nav-icon">AL</span><span>Audit Log</span></a>
+                            <a data-ag="sistema" data-ao="1" class="sidebar-link {{ ($activeNav ?? '') === 'analytics' ? 'active' : '' }}" href="{{ route('admin.analytics') }}"><span class="nav-icon">&#128202;</span><span>Analytics</span></a>
+                            <a data-ag="ky" data-ao="2" class="sidebar-link {{ ($activeNav ?? '') === 'circuito' ? 'active' : '' }}" href="{{ route('admin.circuito') }}"><span class="nav-icon">&#128280;</span><span>Circuito KY</span></a>
+                            <a data-ag="sistema" data-ao="4" class="sidebar-link {{ ($activeNav ?? '') === 'branding' ? 'active' : '' }}" href="{{ route('admin.branding') }}"><span class="nav-icon">&#127912;</span><span>Brand</span></a>
+                            <a data-ag="ky" data-ao="7" class="sidebar-link {{ ($activeNav ?? '') === 'admin-nfc-cards' ? 'active' : '' }}" href="{{ route('admin.nfc-cards.index') }}"><span class="nav-icon">&#128246;</span><span>Card NFC</span></a>
+                            <a data-ag="quote" data-ao="4" class="sidebar-link {{ ($activeNav ?? '') === 'admin-mandate-subscriptions' ? 'active' : '' }}" href="{{ route('admin.mandate-subscriptions.index') }}"><span class="nav-icon">AB</span><span>Abbonamenti portali</span></a>
+                            <a data-ag="sistema" data-ao="3" class="sidebar-link {{ ($activeNav ?? '') === 'webhook-deliveries' ? 'active' : '' }}" href="{{ route('admin.webhook-deliveries') }}"><span class="nav-icon">WD</span><span>Log Webhook</span></a>
+                            <a data-ag="aziende" data-ao="3" class="sidebar-link {{ ($activeNav ?? '') === 'admin-sectors' ? 'active' : '' }}" href="{{ route('admin.sectors.index') }}"><span class="nav-icon">ST</span><span>Settori</span></a>
+                            <a data-ag="conti" data-ao="4" class="sidebar-link {{ ($activeNav ?? '') === 'admin-credit-requests' ? 'active' : '' }}" href="{{ route('admin.credit-requests.index') }}">
                                 <span class="nav-icon">FD</span>
                                 <span>Richieste Fido</span>
                                 @php $pendingFidoCount = \App\Models\CreditLimitRequest::where('status','pending')->count(); @endphp
@@ -1781,23 +1896,26 @@
                                 <span style="margin-left:auto;background:#ef4444;color:#fff;border-radius:999px;padding:1px 7px;font-size:10px;font-weight:700;">{{ $pendingFidoCount }}</span>
                                 @endif
                             </a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'emit' ? 'active' : '' }}" href="{{ route('admin.ky.emit') }}"><span class="nav-icon">KY</span><span>Emissione KY</span></a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'integrity' ? 'active' : '' }}" href="{{ route('admin.integrity.index') }}"><span class="nav-icon">⚖</span><span>Integrità KY</span></a>
+                            <a data-ag="ky" data-ao="1" class="sidebar-link {{ ($activeNav ?? '') === 'emit' ? 'active' : '' }}" href="{{ route('admin.ky.emit') }}"><span class="nav-icon">KY</span><span>Emissione KY</span></a>
+                            <a data-ag="ky" data-ao="3" class="sidebar-link {{ ($activeNav ?? '') === 'integrity' ? 'active' : '' }}" href="{{ route('admin.integrity.index') }}"><span class="nav-icon">⚖</span><span>Integrità KY</span></a>
                             @endif
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'admin-ky-cards' ? 'active' : '' }}" href="{{ route('admin.ky-cards.index') }}"><span class="nav-icon">KY</span><span>KYCard</span></a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'admin-ky-bonifici' ? 'active' : '' }}" href="{{ route('admin.ky-cards.pending-transfers') }}"><span class="nav-icon">&#127968;</span><span>Bonifici KY</span></a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'admin-ky-orders' ? 'active' : '' }}" href="{{ route('admin.ky-cards.orders') }}"><span class="nav-icon">&#128203;</span><span>Ordini KYCard</span></a>
+                            <a data-ag="ky" data-ao="4" class="sidebar-link {{ ($activeNav ?? '') === 'admin-ky-cards' ? 'active' : '' }}" href="{{ route('admin.ky-cards.index') }}"><span class="nav-icon">KY</span><span>KYCard</span></a>
+                            <a data-ag="ky" data-ao="6" class="sidebar-link {{ ($activeNav ?? '') === 'admin-ky-bonifici' ? 'active' : '' }}" href="{{ route('admin.ky-cards.pending-transfers') }}"><span class="nav-icon">&#127968;</span><span>Bonifici KY</span></a>
+                            <a data-ag="ky" data-ao="5" class="sidebar-link {{ ($activeNav ?? '') === 'admin-ky-orders' ? 'active' : '' }}" href="{{ route('admin.ky-cards.orders') }}"><span class="nav-icon">&#128203;</span><span>Ordini KYCard</span></a>
+                            @if(auth()->user()->hasFullBackofficeAccess())
+                            <a data-ag="ky" data-ao="8" class="sidebar-link {{ ($activeNav ?? '') === 'admin-giftcards' ? 'active' : '' }}" href="{{ route('admin.giftcards.index') }}"><span class="nav-icon">&#127873;</span><span>Gift card</span></a>
+                            @endif
                             {{-- Una voce sola per le tre quote (04/09/2026): stanno tutte
                                  su /admin/quote, impostazioni in cima e pagamenti in tre
                                  schede. --}}
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'quote' ? 'active' : '' }}" href="{{ route('admin.quote.index') }}"><span class="nav-icon">&#127915;</span><span>Quote del circuito</span></a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'cashback' ? 'active' : '' }}" href="{{ route('admin.cashback.index') }}"><span class="nav-icon">CB</span><span>Cashback</span></a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'admin-fees' ? 'active' : '' }}" href="{{ route('admin.fees.index') }}"><span class="nav-icon">&#x1F4B0;</span><span>Commissioni</span></a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'broadcast' ? 'active' : '' }}" href="{{ route('admin.broadcast.index') }}"><span class="nav-icon">&#x1F4E2;</span><span>Comunicazioni</span></a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'admin-support' ? 'active' : '' }}" href="{{ route('admin.support.index') }}"><span class="nav-icon">&#x2753;</span><span>Assistenza</span></a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'admin-contract' ? 'active' : '' }}" href="{{ route('admin.contract-settings') }}"><span class="nav-icon">&#x1F4DC;</span><span>Contratto</span></a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'admin-menu-visibility' ? 'active' : '' }}" href="{{ route('admin.menu-visibility.index') }}"><span class="nav-icon">&#x1F441;</span><span>Menu utenti</span></a>
-                            <a class="sidebar-link {{ ($activeNav ?? '') === 'broker' ? 'active' : '' }}" href="{{ route('broker.dashboard') }}"><span class="nav-icon">BR</span><span>Operatori</span></a>
+                            <a data-ag="quote" data-ao="1" class="sidebar-link {{ ($activeNav ?? '') === 'quote' ? 'active' : '' }}" href="{{ route('admin.quote.index') }}"><span class="nav-icon">&#127915;</span><span>Quote del circuito</span></a>
+                            <a data-ag="quote" data-ao="3" class="sidebar-link {{ ($activeNav ?? '') === 'cashback' ? 'active' : '' }}" href="{{ route('admin.cashback.index') }}"><span class="nav-icon">CB</span><span>Cashback</span></a>
+                            <a data-ag="quote" data-ao="2" class="sidebar-link {{ ($activeNav ?? '') === 'admin-fees' ? 'active' : '' }}" href="{{ route('admin.fees.index') }}"><span class="nav-icon">&#x1F4B0;</span><span>Commissioni</span></a>
+                            <a data-ag="comm" data-ao="1" class="sidebar-link {{ ($activeNav ?? '') === 'broadcast' ? 'active' : '' }}" href="{{ route('admin.broadcast.index') }}"><span class="nav-icon">&#x1F4E2;</span><span>Comunicazioni</span></a>
+                            <a data-ag="comm" data-ao="2" class="sidebar-link {{ ($activeNav ?? '') === 'admin-support' ? 'active' : '' }}" href="{{ route('admin.support.index') }}"><span class="nav-icon">&#x2753;</span><span>Assistenza</span></a>
+                            <a data-ag="sistema" data-ao="5" class="sidebar-link {{ ($activeNav ?? '') === 'admin-contract' ? 'active' : '' }}" href="{{ route('admin.contract-settings') }}"><span class="nav-icon">&#x1F4DC;</span><span>Contratto</span></a>
+                            <a data-ag="sistema" data-ao="6" class="sidebar-link {{ ($activeNav ?? '') === 'admin-menu-visibility' ? 'active' : '' }}" href="{{ route('admin.menu-visibility.index') }}"><span class="nav-icon">&#x1F441;</span><span>Menu utenti</span></a>
+                            <a data-ag="persone" data-ao="3" class="sidebar-link {{ ($activeNav ?? '') === 'broker' ? 'active' : '' }}" href="{{ route('broker.dashboard') }}"><span class="nav-icon">BR</span><span>Operatori</span></a>
                             @endif
                         @else
                         @php
@@ -2972,40 +3090,195 @@
             })();
         })();
 
+        /* ── Menu admin raggruppato (05/11/2026) ───────────────────────────────── */
+        /* Le voci admin sono marcate nel markup con data-ag (gruppo) e data-ao
+           (ordine). Qui si costruiscono i gruppi con le stesse classi del menu
+           utente, cosi' si comportano allo stesso modo (fisarmonica, conteggio,
+           puntino, menu a icone). Le voci nascoste dai permessi non esistono nel
+           markup, e un gruppo senza voci non viene creato. */
+        (function () {
+            var nav = document.querySelector('.sidebar-nav');
+            if (!nav || !nav.querySelector(':scope > .sidebar-link[data-ag]')) return;
+            var ORDER = [
+                { k: '_bacheca' },
+                { k: 'persone', t: 'Persone',            i: '\uD83D\uDC65' },
+                { k: 'aziende', t: 'Aziende e shop',     i: '\uD83C\uDFE2' },
+                { k: 'conti',   t: 'Conti e movimenti',  i: '\uD83D\uDCB6' },
+                { k: 'ky',      t: 'KY e carte',         i: '\uD83E\uDE99' },
+                { k: 'quote',   t: 'Quote e compensi',   i: '\uD83E\uDDFE' },
+                { k: '_mlm' },
+                { k: 'comm',    t: 'Comunicazione',      i: '\uD83D\uDCE3' },
+                { k: 'sistema', t: 'Sistema',            i: '\u2699' }
+            ];
+            var units = [];
+            Array.prototype.slice.call(nav.children).forEach(function (ch) {
+                if (!ch.classList.contains('sidebar-link')) return;
+                var nodes = [ch], nx = ch.nextElementSibling;
+                if (nx && nx.classList.contains('sidebar-nav-group')) nodes.push(nx);
+                units.push({ key: ch.getAttribute('data-ag') || '', ao: parseInt(ch.getAttribute('data-ao') || '0', 10), nodes: nodes });
+            });
+            var used = {};
+            ORDER.forEach(function (g) {
+                var mine = units.filter(function (u) { return u.key === g.k; })
+                                .sort(function (a, b) { return a.ao - b.ao; });
+                if (!mine.length) return;
+                mine.forEach(function (u) { used[u.key] = true; });
+                if (g.k.charAt(0) === '_') {            // voce fuori dai gruppi
+                    mine.forEach(function (u) { u.nodes.forEach(function (n) { nav.appendChild(n); }); });
+                    return;
+                }
+                var box = document.createElement('div');
+                box.className = 'nav-group nav-group-admin';
+                box.setAttribute('data-group', 'adm-' + g.k);
+                var btn = document.createElement('button');
+                btn.type = 'button'; btn.className = 'nav-group-btn';
+                btn.innerHTML = '<span class="nav-icon" style="background:rgba(59,130,246,.25);color:#93c5fd;">' + g.i + '</span>'
+                              + '<span class="nav-group-btn-label"></span><span class="nav-group-arrow">\u25B6</span>';
+                btn.querySelector('.nav-group-btn-label').textContent = g.t;
+                btn.addEventListener('click', function () { toggleGroup(btn); });
+                var items = document.createElement('div');
+                items.className = 'nav-group-items';
+                mine.forEach(function (u) { u.nodes.forEach(function (n) { items.appendChild(n); }); });
+                if (items.querySelector('.active')) { btn.classList.add('open'); items.classList.add('open'); }
+                box.appendChild(btn); box.appendChild(items);
+                nav.appendChild(box);
+            });
+            // qualunque voce non prevista resta in fondo, non sparisce
+            units.forEach(function (u) {
+                if (u.key && used[u.key]) return;
+                if (ORDER.some(function (g) { return g.k === u.key; })) return;
+                u.nodes.forEach(function (n) { nav.appendChild(n); });
+            });
+        })();
+
         /* ── Sidebar gruppi collassabili ───────────────────────────────────────── */
+        /* 05/11/2026: a fisarmonica (un gruppo aperto alla volta). Vince il gruppo
+           che contiene la pagina corrente (lo apre il server); se nessuno e' aperto
+           si riapre l'ultimo scelto dall'utente. Ogni gruppo mostra quante voci ha,
+           e da chiuso un puntino dice se la pagina corrente e' li' dentro. */
         (function () {
             var LS_KEY = 'km-nav-groups';
             function loadState() { try { return JSON.parse(localStorage.getItem(LS_KEY) || '{}'); } catch(e){ return {}; } }
             function saveState(s) { try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch(e){} }
             var state = loadState();
-            document.querySelectorAll('.nav-group[data-group]').forEach(function(grp) {
-                var key   = grp.dataset.group;
-                var btn   = grp.querySelector('.nav-group-btn');
+            var groups = Array.prototype.slice.call(document.querySelectorAll('.nav-group[data-group]'));
+            var keep = null;
+
+            groups.forEach(function (grp) {
+                var btn = grp.querySelector('.nav-group-btn');
                 var items = grp.querySelector('.nav-group-items');
                 if (!btn || !items) return;
-                if (btn.classList.contains('open')) {
-                    state[key] = true; saveState(state);
-                } else if (state[key] === true) {
-                    btn.classList.add('open'); items.classList.add('open');
+                // conteggio voci
+                var n = items.querySelectorAll('.sidebar-link').length;
+                var arrow = btn.querySelector('.nav-group-arrow');
+                if (n && arrow && !btn.querySelector('.nav-group-count')) {
+                    var c = document.createElement('span');
+                    c.className = 'nav-group-count'; c.textContent = n;
+                    btn.insertBefore(c, arrow);
                 }
+                // pagina corrente dentro il gruppo?
+                if (items.querySelector('.sidebar-link.active')) btn.classList.add('has-active');
+                btn.setAttribute('aria-expanded', btn.classList.contains('open') ? 'true' : 'false');
+                if (!keep && btn.classList.contains('open')) keep = grp;
+                if (btn.classList.contains('has-active') && btn.classList.contains('open')) keep = grp;
             });
+
+            if (!keep) {
+                keep = groups.filter(function (g) { return state[g.dataset.group] === true; })[0] || null;
+            }
+            var next = {};
+            groups.forEach(function (grp) {
+                var btn = grp.querySelector('.nav-group-btn');
+                var items = grp.querySelector('.nav-group-items');
+                if (!btn || !items) return;
+                var on = (grp === keep);
+                btn.classList.toggle('open', on);
+                items.classList.toggle('open', on);
+                btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+                next[grp.dataset.group] = on;
+            });
+            saveState(next);
         })();
 
         function toggleGroup(btn) {
             var items = btn.nextElementSibling;
             if (!items) return;
-            var grp  = btn.closest('.nav-group[data-group]');
-            var key  = grp ? grp.dataset.group : null;
             var isOpen = btn.classList.toggle('open');
             items.classList.toggle('open', isOpen);
-            if (key) {
-                try {
-                    var s = JSON.parse(localStorage.getItem('km-nav-groups') || '{}');
-                    s[key] = isOpen;
-                    localStorage.setItem('km-nav-groups', JSON.stringify(s));
-                } catch(e) {}
-            }
+            btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            var state = {};
+            document.querySelectorAll('.nav-group[data-group]').forEach(function (grp) {
+                var b = grp.querySelector('.nav-group-btn');
+                var it = grp.querySelector('.nav-group-items');
+                if (!b || !it) return;
+                // aprendo uno si chiudono gli altri
+                if (isOpen && b !== btn) { b.classList.remove('open'); it.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); }
+                state[grp.dataset.group] = b.classList.contains('open');
+            });
+            try { localStorage.setItem('km-nav-groups', JSON.stringify(state)); } catch(e) {}
         }
+
+        /* ── Menu admin: voci secondarie richiudibili (05/11/2026) ─────────────── */
+        (function () {
+            var LS_KEY = 'km-nav-admin';
+            var pairs = [];
+            document.querySelectorAll('.sidebar-nav .sidebar-link').forEach(function (link) {
+                var grp = link.nextElementSibling;
+                if (!grp || !grp.classList.contains('sidebar-nav-group')) return;
+                var subs = grp.querySelectorAll('.sidebar-sublink');
+                if (!subs.length) return;
+                // una sola voce che va alla stessa pagina della madre (Panoramica, Directory, Default): inutile
+                if (subs.length === 1 && subs[0].getAttribute('href') === link.getAttribute('href')) {
+                    grp.classList.add('is-redundant');
+                    return;
+                }
+                grp.classList.add('is-collapsible');
+                link.classList.add('has-sub');
+                var count = document.createElement('span');
+                count.className = 'nav-sub-count'; count.textContent = subs.length;
+                var tog = document.createElement('span');
+                tog.className = 'nav-sub-toggle'; tog.setAttribute('role', 'button');
+                tog.setAttribute('tabindex', '0'); tog.setAttribute('aria-expanded', 'false');
+                tog.setAttribute('aria-label', 'Apri o chiudi le voci');
+                link.appendChild(count); link.appendChild(tog);
+                var hasActive = !!grp.querySelector('.sidebar-sublink.active') || link.classList.contains('active');
+                if (hasActive) link.classList.add('sub-has-active');
+                pairs.push({ key: (link.getAttribute('href') || '').replace(/^.*\/\/[^\/]+/, ''), link: link, grp: grp, tog: tog, hasActive: hasActive });
+            });
+            if (!pairs.length) return;
+
+            function setOpen(p, on) {
+                p.grp.classList.toggle('is-closed', !on);
+                p.link.classList.toggle('sub-open', on);
+                p.tog.setAttribute('aria-expanded', on ? 'true' : 'false');
+            }
+            function save() {
+                var st = {};
+                pairs.forEach(function (p) { st[p.key] = p.link.classList.contains('sub-open'); });
+                try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch (e) {}
+            }
+
+            // all'avvio: vince il gruppo della pagina corrente, altrimenti l'ultimo scelto
+            var saved = {};
+            try { saved = JSON.parse(localStorage.getItem(LS_KEY) || '{}'); } catch (e) {}
+            var keep = pairs.filter(function (p) { return p.hasActive; })[0]
+                    || pairs.filter(function (p) { return saved[p.key] === true; })[0] || null;
+            pairs.forEach(function (p) { setOpen(p, p === keep); });
+            save();
+
+            pairs.forEach(function (p) {
+                function toggle(e) {
+                    e.preventDefault(); e.stopPropagation(); // il chevron non deve far navigare il link
+                    var on = !p.link.classList.contains('sub-open');
+                    if (on) pairs.forEach(function (o) { if (o !== p) setOpen(o, false); });
+                    setOpen(p, on); save();
+                }
+                p.tog.addEventListener('click', toggle);
+                p.tog.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter' || e.key === ' ') toggle(e);
+                });
+            });
+        })();
 
     </script>
     <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>

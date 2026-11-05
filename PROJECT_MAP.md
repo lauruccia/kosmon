@@ -11,6 +11,7 @@ Mappa di riferimento per orientarsi senza riesplorare il progetto. Aggiornata al
 | `AGENTS.md` | Regole operative per agenti AI |
 | `CHANGELOG_AI.md` | Storico modifiche fatte dalle AI |
 | `DEPLOY.md` / `MYSQL_SETUP.md` / `REVERB_SETUP.md` | Guide deploy/infra |
+| `MANUALE_GIFT_CARD.md` | Manuale gift card Shoppy |
 | `bootstrap/app.php` | Middleware alias, routing, Sentry |
 | `vite.config.js` | Entry: `app.css`, `app.js`, `ky-payment-request.js` |
 
@@ -47,6 +48,10 @@ Sistema: `ApiToken`, `Webhook`, `WebhookDelivery`, `PushSubscription`, `BalanceA
 ## app/Services/ (9)
 
 `TransferBookingService` (motore finanziario — leggere prima di toccare i saldi), `CashbackService`, `NettingService`, `PaymentPlanService`, `ScheduledPaymentService`, `SubAccountService`, `WebhookService`, `WebPushService`, `MenuVisibilityService`.
+
+## Gift card
+
+`app/Services/GiftCards/` (Money, GiftCardDriver, ShoppyDriver, GiftCardDrivers, GiftCardPricing, GiftCardCatalogSync, GiftCardPublisher, GiftCardPurchaseService, GiftCardAlerts), modelli `GiftCardProvider/Product/Order/Voucher`, comandi `GiftCardsSync/Reconcile/CheckBalance`, `Admin/GiftCardAdminController` (`/admin/gift-card`), `GiftCardVoucherController`, notifiche `GiftCardDeliveredNotification` e `GiftCardAdminAlert`, config `config/giftcards.php`. Vedi `MANUALE_GIFT_CARD.md`.
 
 ## app/Jobs/ (7)
 

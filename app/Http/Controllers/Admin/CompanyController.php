@@ -39,8 +39,121 @@ class CompanyController extends Controller
             'filters'      => $filters,
             'sectorOptions'=> $sectorOptions,
             'planOptions'  => Plan::orderBy('display_order')->get(['id', 'name']),
+            'geoStats'     => $this->geocodingStats(),
             'activeNav'    => 'companies',
         ]);
+    }
+
+    /**
+     * Numeri per il riquadro "Posizione sulla mappa": quante aziende hanno
+     * gia' le coordinate, quante si possono ancora provare, quante non hanno
+     * un indirizzo da cui partire, quante sono gia' state tentate senza esito.
+     *
+     * @return array{with: int, pending: int, failed: int, no_address: int}
+     */
+    protected function geocodingStats(): array
+    {
+        $hasAddress = function (Builder $q) {
+            $q->whereRaw("TRIM(COALESCE(address, '')) <> ''")
+              ->orWhereRaw("TRIM(COALESCE(city, '')) <> ''");
+        };
+
+        $missing = fn () => Company::query()->where(function (Builder $q) {
+            $q->whereNull('latitude')->orWhereNull('longitude');
+        });
+
+        return [
+            'with'       => Company::query()->whereNotNull('latitude')->whereNotNull('longitude')->count(),
+            'pending'    => $missing()->where($hasAddress)->whereNull('geocoded_at')->count(),
+            'failed'     => $missing()->where($hasAddress)->whereNotNull('geocoded_at')->count(),
+            'no_address' => $missing()->whereRaw("TRIM(COALESCE(address, '')) = ''")
+                                      ->whereRaw("TRIM(COALESCE(city, '')) = ''")->count(),
+        ];
+    }
+
+    /**
+     * POST /admin/companies/geocode-missing
+     *
+     * Calcola le coordinate delle aziende che hanno un indirizzo ma nessun pin
+     * in mappa (le coordinate nascono solo quando l'azienda salva il profilo,
+     * quindi quasi tutte le aziende gia' esistenti ne sono prive).
+     *
+     * A piccoli lotti per due ragioni: Nominatim accetta UNA richiesta al
+     * secondo, e su hosting condiviso una richiesta web non puo' durare
+     * minuti. L'admin preme il pulsante piu' volte finche' "Da provare" non
+     * arriva a zero. Un indirizzo non trovato viene marcato con geocoded_at
+     * (coordinate restano null) cosi' non si riprova all'infinito; la spunta
+     * "riprova anche quelle non trovate" le rimette in coda.
+     */
+    public function geocodeMissing(Request $request): RedirectResponse
+    {
+        $this->authorizeBackoffice($request->user());
+
+        $retryFailed = $request->boolean('retry_failed');
+        $batchSize = 10;
+
+        @set_time_limit(120);
+
+        $query = Company::query()
+            ->where(function (Builder $q) {
+                $q->whereNull('latitude')->orWhereNull('longitude');
+            })
+            ->where(function (Builder $q) {
+                $q->whereRaw("TRIM(COALESCE(address, '')) <> ''")
+                  ->orWhereRaw("TRIM(COALESCE(city, '')) <> ''");
+            })
+            ->orderBy('id');
+
+        if (! $retryFailed) {
+            $query->whereNull('geocoded_at');
+        }
+
+        $geocoder = app(GeocodingService::class);
+        $found = 0;
+        $notFound = 0;
+
+        foreach ($query->limit($batchSize)->get() as $i => $company) {
+            if ($i > 0) {
+                usleep(1_100_000); // 1 richiesta/secondo, policy Nominatim
+            }
+
+            $fullAddress = trim(trim((string) $company->address) . ', ' . trim((string) $company->city), ', ');
+            $coords = $geocoder->geocode($fullAddress);
+
+            if ($coords === null) {
+                $company->latitude = null;
+                $company->longitude = null;
+                $company->geocoded_at = now();
+                $company->save();
+                $notFound++;
+                continue;
+            }
+
+            $company->latitude = $coords['lat'];
+            $company->longitude = $coords['lng'];
+            $company->geocoded_at = now();
+            $company->save();
+            $found++;
+        }
+
+        AuditLog::create([
+            'actor_user_id'  => $request->user()->id,
+            'event'          => 'admin.companies.geocode_batch',
+            'auditable_type' => Company::class,
+            'auditable_id'   => null,
+            'context'        => ['found' => $found, 'not_found' => $notFound, 'retry_failed' => $retryFailed],
+        ]);
+
+        $left = $this->geocodingStats()['pending'];
+
+        if ($found + $notFound === 0) {
+            return back()->with('portal_success', 'Nessuna azienda da geolocalizzare: tutte quelle con un indirizzo sono già state provate.');
+        }
+
+        return back()->with('portal_success',
+            "Posizione calcolata per {$found} aziende, indirizzo non trovato per {$notFound}."
+            . ($left > 0 ? " Ne restano {$left} da provare: premi di nuovo il pulsante." : ' Fatto: non ne restano da provare.')
+        );
     }
 
     public function showCompany(Request $request, Company $company): View

@@ -14,6 +14,27 @@ Formato voce:
 
 ---
 
+## 2026-11-04 — Gift card: mail al venditore
+- `GiftCardSoldNotification` (mail + campanella, senza codice) al titolare del conto di Knm srl, inviata da `GiftCardPurchaseService::avvisaVenditore` dopo la mail al cliente, una volta sola per card (cache). 2 test in `GiftCardAdminAndAlertsTest`.
+
+## 2026-11-04 — Gift card: pagine Report e Opzioni nel pannello admin
+- Cosa: report vendite/guadagni/premi con filtri (date, stato, card, margine, IVA, ricerca), tabelle per giorno/card/IVA, export CSV tracciato, dettaglio acquisto con cronologia eventi, pagina Opzioni (premi, soglia saldo, silenzio avvisi, giorni riconciliazione) con storico delle modifiche; schede di navigazione nel pannello.
+- File toccati: `Admin/GiftCardReportController`, `GiftCardSettings` + modello `GiftCardSetting`, viste `admin/giftcards-*`, `routes/web.php`, `GiftCardAlerts/PurchaseService/comandi` (leggono le opzioni da `GiftCardSettings`), manuale.
+- DB: migration `2026_11_04_170000_create_gift_card_settings_table.php` + SQL `migrazione_prod_2026-11-04_gift_card_opzioni.sql`.
+
+## 2026-11-04 — Gift card: tutti i dati del fornitore salvati e usati
+- Cosa: premi/margine/IVA per acquisto, saldo premi/riservato/piano sul fornitore, contabilità del mese nel pannello, riconciliazione notturna con `/transactions` (`giftcards:reconcile-provider`), controllo giacenza prima di addebitare, `use_rewards` dietro interruttore (`GIFTCARD_USE_REWARDS`), avviso card non per l'Italia, riquadro gift card nella pagina ordine del cliente.
+- File toccati: `ProviderOrder/ProviderBalance/ProviderTransactionGroup`, `GiftCardDriver/ShoppyDriver`, `GiftCardPurchaseService`, modelli `GiftCardOrder/Provider/Order`, comandi, `routes/console.php`, `config/giftcards.php`, vista admin e `order-show`, manuale.
+- DB: migration `2026_11_04_150000_add_provider_accounting_to_gift_cards.php` + SQL `migrazione_prod_2026-11-04_gift_card_contabilita.sql`.
+- Non fatto: barcode nella pagina del cliente.
+
+## 2026-11-04 — Gift card Shoppy Code
+- Cosa: rivendita gift card nello shop, pagamento 100% KY (1 KY = 1 €), venditore Knm srl; card fisse e a importo variabile; pannello admin `/admin/gift-card` (bozze, pubblica/ritira, acquisti, riprova); email col codice al cliente; avvisi admin (acquisto fermo, rimborso fallito, fornitore KO, saldo basso); scheduler reconcile/check-balance/sync.
+- File toccati: `config/giftcards.php`, `app/Services/GiftCards/*`, `app/Models/GiftCard*`, `app/Console/Commands/GiftCards*`, `app/Notifications/GiftCard*`, `Admin/GiftCardAdminController`, `OrderService`, `Order`, `CashbackService`, `CartService`, `CartController`, `Listing`, viste shop/admin, `routes/web.php`, `routes/console.php`, `.env.example`, `MANUALE_GIFT_CARD.md` e manuali.
+- Perché: richiesta di Laura (Shoppy fornisce le API).
+- DB: migration `2026_11_04_120000_create_gift_card_tables.php` + SQL prod `migrazione_prod_2026-11-04_gift_card.sql` (non ancora provato su MySQL).
+- Test: suite completa 2156 verdi.
+
 ## 2026-08-25 — Fase 2a: il mandato di pagamento ("un clic e paghi")
 - Cosa: dopo l'identità (fase 1) arriva il permesso. Un utente può autorizzare un'applicazione del circuito — oggi solo Kosmoshop — ad addebitargli KY senza rimbalzarlo su KMoney a ogni acquisto. Il mandato **non è un abbonamento e non autorizza nessun addebito ricorrente**: dice una cosa sola, *"da questo negozio non può uscire più di N KY in un colpo solo"*, con 50,00 KY proposti di default (scelta di Laura).
   - **Sopra il tetto l'acquisto non viene bloccato**: l'API risponde `402` con un `reason`, che in fase 2b diventerà una richiesta di conferma vera (`payment_request_uuid` + URL). Questa distinzione è il cuore del disegno, ed è per questo che ogni "no" ha il suo codice: `402` = si può ancora salvare chiedendo all'utente, `422` = la richiesta non sta in piedi.

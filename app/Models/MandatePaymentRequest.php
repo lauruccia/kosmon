@@ -82,6 +82,18 @@ class MandatePaymentRequest extends Model
         return self::REASON_LABELS[$this->reason] ?? 'Questo pagamento va confermato da te.';
     }
 
+    /** Nome con cui l'applicazione si presenta all'utente (da config/oauth.php). */
+    public function appName(): string
+    {
+        foreach ((array) config('oauth.clients', []) as $client) {
+            if (($client['client_id'] ?? null) === $this->client_id && (string) $this->client_id !== '') {
+                return (string) ($client['name'] ?? $this->client_id);
+            }
+        }
+
+        return 'Un\'applicazione del circuito';
+    }
+
     public function isConfirmed(): bool
     {
         return $this->confirmed_at !== null;

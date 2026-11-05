@@ -281,6 +281,16 @@
             && ! $compratoreSospeso
             && $inStock
             && ! ($needsShippingAddress && ! $hasShippingAddress);
+
+        // Gift card: niente carrello (si compra solo da qui, "Acquista"), e se
+        // l'importo e' variabile lo sceglie il cliente fra minimo e massimo.
+        $eGiftCard    = $listing->isGiftCard();
+        $gcProdotto   = $eGiftCard ? $listing->giftCardProduct : null;
+        $eGiftCardVar = (bool) $gcProdotto?->value_is_variable;
+        $gcMinEuro    = $eGiftCardVar ? intdiv((int) $gcProdotto->variable_min_cents, 100) : null;
+        $gcMaxEuro    = $eGiftCardVar ? intdiv((int) $gcProdotto->variable_max_cents, 100) : null;
+        $gcUnoAUno    = (string) config('giftcards.pricing.ky_per_eur') === '1.000'
+            && (string) config('giftcards.pricing.margin_percent') === '0.00';
     @endphp
     <div class="stack" style="position:sticky;top:20px;">
         <section class="card account-hero card-pad">
@@ -300,7 +310,7 @@
                      sbagliata. Scelta la taglia, il "da" sparisce e resta il
                      prezzo di quella taglia — e' il JavaScript in fondo alla
                      pagina a toglierlo. --}}
-                @if($varianti->count() > 1)
+                @if($varianti->count() > 1 || $eGiftCardVar)
                     <div id="prezzo-da" style="font-size:14px;color:rgba(255,255,255,.65);">da</div>
                 @endif
                 {{-- Il pannello e' scuro (account-hero): il blu #0c4a86 di prima
@@ -436,10 +446,41 @@
                          abbastanza KY non vedeva le taglie da nessuna parte e
                          il bottone finiva contro "Scegli una variante prima di
                          aggiungere il prodotto al carrello" (25/08/2026). --}}
+                    @unless($eGiftCard)
                     <form method="POST" action="{{ route('portal.cart.add', $listing) }}" id="{{ $formAcquistoId }}" data-carrello>
                         @csrf
                         <input type="hidden" name="quantity" value="1">
                         <button type="submit" class="cta-outline">Aggiungi al carrello</button>
+                    </form>
+                    @endunless
+                @elseif($eGiftCard)
+                    {{-- Gift card: una sola strada, "Acquista". Niente carrello e
+                         niente quantita' (una card alla volta). A importo
+                         variabile il cliente scrive quanto vuole caricare: il
+                         server ricontrolla minimo, massimo e passo, e la cassa
+                         mostra il totale in KY prima di addebitare. --}}
+                    <form method="POST" action="{{ route('portal.shop.buy.form', $listing) }}" id="{{ $formAcquistoId }}">
+                        @csrf
+                        <input type="hidden" name="quantity" value="1">
+                        @if($eGiftCardVar)
+                        <div class="qty-field">
+                            <label for="importo-gift-card">Importo della card (€)</label>
+                            <input type="number" id="importo-gift-card" name="importo" inputmode="decimal"
+                                   min="{{ $gcMinEuro }}" max="{{ $gcMaxEuro }}" step="1" required
+                                   value="{{ old('importo', $gcMinEuro) }}">
+                        </div>
+                        <p style="font-size:12px;color:var(--ink-muted);margin:6px 0 12px;">
+                            Da {{ $gcMinEuro }} a {{ $gcMaxEuro }} euro, in euro interi.
+                            @if($gcUnoAUno)
+                                Paghi tanti KY quanti euro scegli (1 KY = 1 €).
+                            @else
+                                Il totale in KY lo vedi nel passaggio successivo.
+                            @endif
+                        </p>
+                        @endif
+                        <div class="acquisto-azioni">
+                            <button type="submit" class="cta" id="bottone-acquisto">Acquista</button>
+                        </div>
                     </form>
                 @else
                     {{-- Il saldo qui basta per la combinazione PIU' ECONOMICA:

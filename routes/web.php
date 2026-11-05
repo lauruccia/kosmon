@@ -576,6 +576,12 @@ Route::middleware(['auth', 'verified', 'twofactor', 'onboarding', 'agent.contrac
     // un listing_id e risponderebbe 404 (stesso motivo per cui /shop/crea è
     // già sopra a /shop/{listing}).
     Route::get('/shop/i-miei-prodotti', [ListingController::class, 'mine'])->name('portal.shop.mine');
+    // Export/import CSV formato WooCommerce (05/11/2026): statiche sotto
+    // /shop/i-miei-prodotti, quindi sopra /shop/{listing} come le altre.
+    Route::get('/shop/i-miei-prodotti/csv', [\App\Http\Controllers\ListingCsvController::class, 'index'])->name('portal.shop.csv.index');
+    Route::get('/shop/i-miei-prodotti/csv/esporta', [\App\Http\Controllers\ListingCsvController::class, 'export'])->name('portal.shop.csv.export');
+    Route::post('/shop/i-miei-prodotti/csv/analizza', [\App\Http\Controllers\ListingCsvController::class, 'analyze'])->name('portal.shop.csv.analyze')->middleware('throttle:20,1');
+    Route::post('/shop/i-miei-prodotti/csv/importa', [\App\Http\Controllers\ListingCsvController::class, 'import'])->name('portal.shop.csv.import')->middleware('throttle:20,1');
     // "Offerte della settimana" (2026-08-13): stesso motivo di cui sopra,
     // route statica /shop/offerte registrata PRIMA di /shop/{listing}.
     Route::get('/shop/offerte', [ListingController::class, 'offers'])->name('portal.shop.offers');
@@ -592,6 +598,9 @@ Route::middleware(['auth', 'verified', 'twofactor', 'onboarding', 'agent.contrac
     Route::post('/shop/carrello/cassa', [CartController::class, 'checkout'])->name('portal.cart.checkout')->middleware('throttle:payments');
     Route::patch('/shop/carrello/righe/{item}', [CartController::class, 'update'])->name('portal.cart.item.update');
     Route::delete('/shop/carrello/righe/{item}', [CartController::class, 'remove'])->name('portal.cart.item.remove');
+    // Gift card: il codice di un ordine gia' pagato. Statica sotto /shop/card/,
+    // registrata PRIMA di /shop/{listing} per lo stesso motivo del carrello.
+    Route::get('/shop/card/{order}', [\App\Http\Controllers\GiftCardVoucherController::class, 'show'])->name('portal.giftcards.voucher');
     Route::get('/shop/{listing}', [ListingController::class, 'show'])->name('portal.shop.show');
     // "Compra ora" (audit 26/08/2026, blocco 3): la pagina prodotto non paga
     // piu' con un confirm() del browser. Il bottone porta a una CASSA - la
@@ -1014,6 +1023,21 @@ Route::middleware(['auth', 'verified', 'twofactor', 'onboarding', 'agent.contrac
     // Vedi StripeDiagnosticsController.
     Route::get('/admin/diagnosi-stripe', [\App\Http\Controllers\Admin\StripeDiagnosticsController::class, 'show'])->name('admin.stripe-diagnostics')->middleware('backoffice');
 
+    // Gift card (04/11/2026): bozze del catalogo, "Pubblica", acquisti, saldo euro
+    // presso il fornitore. Sul server non c'e' artisan: da qui si fa tutto.
+    // Solo backoffice pieno (la guardia e' anche nel controller).
+    Route::get('/admin/gift-card/report', [\App\Http\Controllers\Admin\GiftCardReportController::class, 'report'])->name('admin.giftcards.report')->middleware('backoffice');
+    Route::get('/admin/gift-card/report/esporta', [\App\Http\Controllers\Admin\GiftCardReportController::class, 'csv'])->name('admin.giftcards.report.csv')->middleware(['backoffice', 'throttle:10,1']);
+    Route::get('/admin/gift-card/acquisti/{giftCardOrder}', [\App\Http\Controllers\Admin\GiftCardReportController::class, 'order'])->name('admin.giftcards.order')->middleware('backoffice');
+    Route::get('/admin/gift-card/opzioni', [\App\Http\Controllers\Admin\GiftCardReportController::class, 'settings'])->name('admin.giftcards.settings')->middleware('backoffice');
+    Route::post('/admin/gift-card/opzioni', [\App\Http\Controllers\Admin\GiftCardReportController::class, 'saveSettings'])->name('admin.giftcards.settings.save')->middleware(['backoffice', 'throttle:20,1']);
+    Route::get('/admin/gift-card', [\App\Http\Controllers\Admin\GiftCardAdminController::class, 'index'])->name('admin.giftcards.index')->middleware('backoffice');
+    Route::post('/admin/gift-card/sincronizza', [\App\Http\Controllers\Admin\GiftCardAdminController::class, 'sync'])->name('admin.giftcards.sync')->middleware(['backoffice', 'throttle:6,1']);
+    Route::post('/admin/gift-card/pubblica-tutte', [\App\Http\Controllers\Admin\GiftCardAdminController::class, 'publishAll'])->name('admin.giftcards.publish-all')->middleware('backoffice');
+    Route::post('/admin/gift-card/prodotti/{product}/pubblica', [\App\Http\Controllers\Admin\GiftCardAdminController::class, 'publish'])->name('admin.giftcards.publish')->middleware('backoffice');
+    Route::post('/admin/gift-card/prodotti/{product}/ritira', [\App\Http\Controllers\Admin\GiftCardAdminController::class, 'unpublish'])->name('admin.giftcards.unpublish')->middleware('backoffice');
+    Route::post('/admin/gift-card/acquisti/{giftCardOrder}/riprova', [\App\Http\Controllers\Admin\GiftCardAdminController::class, 'retry'])->name('admin.giftcards.retry')->middleware(['backoffice', 'throttle:20,1']);
+
     // Quote codice agente: elenco, impostazioni e conferma dei bonifici.
     Route::get('/admin/quote-codice-agente', [QuoteAdminController::class, 'vecchiaAgenti'])->name('admin.agent-code-fees.index')->middleware('backoffice');
     Route::post('/admin/quote-codice-agente/impostazioni', [AgentCodeFeeController::class, 'adminUpdateSettings'])->name('admin.agent-code-fees.settings')->middleware('backoffice');
@@ -1084,6 +1108,7 @@ Route::middleware(['auth', 'verified', 'twofactor', 'onboarding', 'agent.contrac
 
     Route::get('/admin/companies', [CompanyController::class, 'companies'])->name('admin.companies.index')->middleware('backoffice');
     Route::post('/admin/companies/bulk', [CompanyController::class, 'bulkAction'])->name('admin.companies.bulk')->middleware('backoffice');
+    Route::post('/admin/companies/geocode-missing', [CompanyController::class, 'geocodeMissing'])->name('admin.companies.geocode-missing')->middleware('backoffice');
     Route::get('/admin/companies/{company}', [CompanyController::class, 'showCompany'])->name('admin.companies.show')->middleware('backoffice');
     Route::post('/admin/companies/{company}/broker', [CompanyController::class, 'assignBroker'])->name('admin.companies.broker')->middleware('backoffice');
     Route::post('/admin/companies/{company}/address', [CompanyController::class, 'updateAddress'])->name('admin.companies.address')->middleware('backoffice');
@@ -1184,6 +1209,11 @@ Route::get('/admin/contratto/firme/{signature}/pdf', [AdminContractController::c
     Route::post('/admin/listings', [ListingController::class, 'adminStore'])->name('admin.listings.store')->middleware('backoffice');
     Route::post('/admin/listings/{listing}/status', [ListingController::class, 'adminUpdateStatus'])->name('admin.listings.status')->middleware('backoffice');
     Route::get('/admin/listings/ordini', [ListingController::class, 'adminOrders'])->name('admin.listings.orders')->middleware('backoffice');
+    // Export/import CSV prodotti per conto di un'azienda (05/11/2026).
+    Route::get('/admin/listings/csv', [\App\Http\Controllers\ListingCsvController::class, 'index'])->name('admin.listings.csv.index')->middleware('backoffice');
+    Route::get('/admin/listings/csv/esporta', [\App\Http\Controllers\ListingCsvController::class, 'export'])->name('admin.listings.csv.export')->middleware('backoffice');
+    Route::post('/admin/listings/csv/analizza', [\App\Http\Controllers\ListingCsvController::class, 'analyze'])->name('admin.listings.csv.analyze')->middleware(['backoffice', 'throttle:20,1']);
+    Route::post('/admin/listings/csv/importa', [\App\Http\Controllers\ListingCsvController::class, 'import'])->name('admin.listings.csv.import')->middleware(['backoffice', 'throttle:20,1']);
 
     // Admin categorie/sotto-categorie shop (2026-08-12, richiesta di Laura) — vedi AdminListingCategoryController.
     Route::get('/admin/listings/categorie', [AdminListingCategoryController::class, 'index'])->name('admin.listing-categories.index')->middleware('backoffice');
