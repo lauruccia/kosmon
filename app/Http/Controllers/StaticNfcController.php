@@ -39,8 +39,9 @@ class StaticNfcController extends Controller
             ->where('status', 'active')
             ->firstOrFail();
 
-        // Non mostrare conti di sistema o admin come destinatari
-        abort_if($toAccount->is_system_account, 404);
+        // Non mostrare la Cassa anonima come destinatario (Knm srl, conto sistema
+        // con azienda, invece puo' ricevere)
+        abort_if($toAccount->isAnonymousSystemAccount(), 404);
 
         // Se non autenticato → salva intended URL e manda al login
         if (! $request->user()) {

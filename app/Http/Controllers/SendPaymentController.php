@@ -62,7 +62,7 @@ class SendPaymentController extends PortalController
             ->orderByDesc('booked_at')
             ->get()
             ->pluck('toAccount')
-            ->filter(fn($a) => $a && !$a->is_system_account && $a->id !== $currentAccount->id)
+            ->filter(fn($a) => $a && !$a->isAnonymousSystemAccount() && $a->id !== $currentAccount->id)
             ->reject(fn($a) => in_array($a->id, $savedIds))
             ->unique('id')
             ->take(5)
@@ -178,7 +178,8 @@ class SendPaymentController extends PortalController
         $results = Account::query()
             ->with(['company', 'ownerUser'])
             ->where('status', 'active')
-            ->where('is_system_account', false)
+            // Fuori solo la Cassa anonima: Knm srl (conto sistema con azienda) si trova e si paga.
+            ->where(fn ($q) => $q->where('is_system_account', false)->orWhereNotNull('company_id'))
             ->whereKeyNot($currentAccount->id)
             ->where(function ($query) use ($q) {
                 $query->where('account_name', 'like', "%{$q}%")  // nome personalizzato conto/sottoconto

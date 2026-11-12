@@ -122,7 +122,7 @@ class TransferController extends Controller
             return response()->json(['error' => 'Destination account not found or not active'], 422);
         }
 
-        if ($toAccount->is_system_account) {
+        if ($toAccount->isAnonymousSystemAccount()) {
             return response()->json(['error' => 'Cannot transfer to system account'], 403);
         }
 

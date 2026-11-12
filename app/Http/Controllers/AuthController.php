@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PostVerificationReturn;
+use App\Services\RegistrationPrefillService;
+
 use App\Mail\RegistrationConfirmation;
 use App\Models\Account;
 use App\Models\Company;
@@ -24,9 +27,16 @@ class AuthController extends Controller
         return view('auth.login');
     }
 
-    public function showRegister(): View
+    public function showRegister(Request $request): View
     {
-        return view('auth.register');
+        // Arrivo da un'applicazione del circuito (es. Lamèss, pagamento di una
+        // richiesta): nome, email, telefono e codice fiscale gia' noti al portale
+        // compaiono nel modulo. Quello che l'utente ha digitato e il form gia'
+        // inviato (old()) vincono sempre sui dati precompilati.
+        $prefill = app(RegistrationPrefillService::class)
+            ->peek($request->session()->get('registration_prefill_code'));
+
+        return view('auth.register', ['prefill' => $prefill]);
     }
 
     public function register(Request $request): RedirectResponse
@@ -204,11 +214,25 @@ class AuthController extends Controller
         // all'approvazione KYC in KycController::approve(), "agente" alla
         // firma del contratto in MlmAgentContractController::sign().)
 
+        // Registrazione fatta per pagare una richiesta (portale esterno): dopo
+        // la conferma dell'email l'utente deve tornare li', non sulla bacheca.
+        // Va letta PRIMA di regenerate(), che tiene la sessione ma e' bene non
+        // dipendere da cosa contiene dopo.
+        $ritorno = app(PostVerificationReturn::class);
+        $ritorno->remember((int) $user->id, $request->session()->get('url.intended'));
+        app(RegistrationPrefillService::class)->forget($request->session()->get('registration_prefill_code'));
+        $request->session()->forget('registration_prefill_code');
+
         Auth::login($user);
         $request->session()->regenerate();
 
         // Invia email di verifica (separata dalla welcome email)
         $user->sendEmailVerificationNotification();
+
+        if ($request->session()->has('url.intended') && $ritorno->sanitize($request->session()->get('url.intended')) !== null) {
+            return redirect()->route('verification.notice')
+                ->with('portal_success', "Conto KMoney aperto. Conferma l'email dal link che ti abbiamo inviato: poi tornerai al pagamento.");
+        }
 
         return redirect()->route('portal.dashboard')->with('portal_success', "Conto KMoney aperto correttamente. Controlla la tua email per verificare l'indirizzo.");
     }

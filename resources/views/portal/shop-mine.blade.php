@@ -56,6 +56,17 @@
     </form>
 </section>
 
+{{-- Selezione manuale per l'export CSV (formato WooCommerce). I checkbox stanno dentro le schede e puntano a questo
+     form con l'attributo form="csv-sel": le schede hanno gia' i loro form, e i form non si annidano. --}}
+<form id="csv-sel" method="POST" action="{{ url('/shop/i-miei-prodotti/csv/esporta') }}" style="display:none;">@csrf</form>
+@if($listings->count() > 0)
+<div style="margin-top:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+    <label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" id="csv-all"> Seleziona tutti in questa pagina</label>
+    <button type="submit" form="csv-sel" id="csv-go" class="cta secondary" disabled>Esporta selezionati (CSV)</button>
+    <span class="subtle" id="csv-count" style="font-size:12px;"></span>
+</div>
+@endif
+
 <div class="catalog-grid" style="margin-top:18px;">
     @forelse($listings as $listing)
     {{-- Qui il prezzo mostrato e' quello di LISTINO, non quello effettivo:
@@ -81,6 +92,9 @@
         </x-slot:meta>
 
         <x-slot:extra>
+            <label style="display:flex;gap:6px;align-items:center;font-size:12px;cursor:pointer;margin-bottom:4px;">
+                <input type="checkbox" class="csv-pick" name="ids[]" value="{{ $listing->id }}" form="csv-sel"> Seleziona per l'export
+            </label>
             <div class="subtle" style="font-size:12px;">
                 {{ $listing->stock_label }}
                 @if($listing->expires_at) · scade il {{ $listing->expires_at->locale('it')->isoFormat('D MMM YYYY') }} @endif
@@ -124,5 +138,22 @@
     {{ $listings->appends(request()->query())->links() }}
 </div>
 @endif
+
+<script>
+(function () {
+    var all = document.getElementById('csv-all'), go = document.getElementById('csv-go'), cnt = document.getElementById('csv-count');
+    var picks = Array.prototype.slice.call(document.querySelectorAll('.csv-pick'));
+    if (!go || !picks.length) return;
+    function refresh() {
+        var n = picks.filter(function (c) { return c.checked; }).length;
+        go.disabled = n === 0;
+        if (cnt) cnt.textContent = n ? n + ' selezionati' : 'Spunta i prodotti da esportare.';
+        if (all) all.checked = n === picks.length;
+    }
+    picks.forEach(function (c) { c.addEventListener('change', refresh); });
+    if (all) all.addEventListener('change', function () { picks.forEach(function (c) { c.checked = all.checked; }); refresh(); });
+    refresh();
+})();
+</script>
 
 @endsection

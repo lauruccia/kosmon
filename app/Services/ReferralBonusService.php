@@ -42,10 +42,11 @@ use Illuminate\Support\Facades\Log;
  * su users.referral_bonus_paid_amount/referral_bonus_tier del SEGNALATO (non
  * del segnalante): "quanto ho già fatto guadagnare a chi mi ha segnalato".
  *
- * L'incentivo è riservato ai segnalanti privati "normali": niente bonus se
- * chi segnala è un'azienda o è già un agente KNM (vedi referrerIsEligible()).
- * Questo NON cambia i tre livelli sopra, che restano dedotti da cosa fa
- * l'INVITATO — riguarda solo l'idoneità di chi riceve il bonus.
+ * Idoneità di chi segnala (vedi referrerIsEligible()): mai un'azienda; un
+ * agente KNM riceve SOLO il bonus "attività" (100 KY, decisione di Laura del
+ * 06/11/2026), non i livelli amico/agente. Questo NON cambia i tre livelli
+ * sopra, che restano dedotti da cosa fa l'INVITATO — riguarda solo l'idoneità
+ * di chi riceve il bonus.
  *
  * CHI PAGA IL BONUS (decisione Laura del 28/07/2026 — vedi fundingAccountFor()):
  *   - TIER_AMICO (10 KY) e TIER_AGENTE (50 KY): pagati dall'AGENTE DI
@@ -129,8 +130,8 @@ class ReferralBonusService
                 return; // auto-invito: nessuno si segnala da solo
             }
 
-            if (! $this->referrerIsEligible($referrer)) {
-                return; // il bonus spetta solo ai segnalanti privati (no aziende, no agenti)
+            if (! $this->referrerIsEligible($referrer, $tier)) {
+                return; // niente aziende; niente agenti per amico/agente (l'attivita' vale anche per loro)
             }
 
             $alreadyPaid = (int) ($locked->referral_bonus_paid_amount ?? 0);
@@ -272,15 +273,23 @@ class ReferralBonusService
     }
 
     /**
-     * L'incentivo 10/50/100 spetta SOLO ai segnalanti privati "normali":
-     * niente bonus se il segnalante è un'azienda (account_holder_type =
-     * 'company') o un agente KNM (mlm_role = 'agente', vedi User::isMlmAgent()).
+     * Chi puo' incassare il bonus:
+     *   - mai un'azienda (account_holder_type = 'company');
+     *   - un agente KNM (mlm_role = 'agente', vedi User::isMlmAgent()) SOLO
+     *     per il livello "attivita" (100 KY): decisione di Laura del
+     *     06/11/2026, dopo che il bonus per Elisa's fashion chic non era
+     *     uscito perche' lei e' agente. Amico e agente restano riservati ai
+     *     segnalanti privati non agenti.
      * Riguarda esclusivamente CHI segnala, non il livello raggiunto
      * dall'invitato (quello resta amico/agente/attivita come sempre).
      */
-    private function referrerIsEligible(User $referrer): bool
+    private function referrerIsEligible(User $referrer, string $tier): bool
     {
-        return $referrer->account_holder_type === 'private' && ! $referrer->isMlmAgent();
+        if ($referrer->account_holder_type !== 'private') {
+            return false;
+        }
+
+        return $tier === self::TIER_ATTIVITA || ! $referrer->isMlmAgent();
     }
 
     /**

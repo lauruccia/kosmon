@@ -14,6 +14,12 @@ Formato voce:
 
 ---
 
+## 2026-11-10 — Pagamento da portale esterno (Lamèss): registrazione precompilata e ritorno alla richiesta
+- Cosa: `POST /api/v1/payment-requests` accetta `payer` (name, email, phone, fiscal_code) e risponde con `checkout_url` = `/pay/{token}/inizia?c=CODICE`. I dati stanno in cache 30 minuti (`RegistrationPrefillService`), nell'indirizzo c'è solo il codice breve. `GET /pay/{token}/inizia` (pubblica) manda al login con la richiesta come destinazione; `/register` legge il codice dalla sessione e precompila nome, email, telefono, codice fiscale (quello digitato vince). Dopo la registrazione si va alla verifica email e, cliccato il link, di nuovo a `/pay/{token}` (`PostVerificationReturn`, in cache per utente, solo percorsi `/pay/...`). Ricarica da `/pay` già presente; corretto il suo `redirect_to`, che era assoluto e veniva scartato da `sanitizeLocalRedirectTarget`.
+- File toccati: `app/Services/RegistrationPrefillService.php` (nuovo), `app/Services/PostVerificationReturn.php` (nuovo), `Api/V1/PaymentRequestController`, `PaymentRequestController` (`start`), `AuthController`, `routes/web.php`, `auth/register.blade.php`, `portal/pay-request.blade.php`, `tests/Feature/PaymentRequestCheckoutPrefillTest.php` (nuovo).
+- Perché: l'incaricato Lamèss deve pagare 150 KY a KNM aprendo il conto senza riscrivere i suoi dati. Firma dell'avviso `payment_request.paid` invariata: `X-KMoney-Signature: sha256=HMAC-SHA256(corpo, segreto del webhook)`, corpo `{event, timestamp, payload}`.
+- DB: nessuna migration, nessun SQL (solo cache). Test non eseguiti in questa sessione (manca PHP sul PC): lanciare `php artisan test --filter=PaymentRequestCheckoutPrefillTest`.
+
 ## 2026-11-04 — Gift card: mail al venditore
 - `GiftCardSoldNotification` (mail + campanella, senza codice) al titolare del conto di Knm srl, inviata da `GiftCardPurchaseService::avvisaVenditore` dopo la mail al cliente, una volta sola per card (cache). 2 test in `GiftCardAdminAndAlertsTest`.
 

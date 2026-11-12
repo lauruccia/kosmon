@@ -341,6 +341,39 @@ class ReferralBonusServiceTest extends TestCase
         $this->assertSame(0, Transfer::where('idempotency_key', "referral_bonus_{$invited->id}_amico")->count());
     }
 
+    public function test_attivita_bonus_is_paid_even_when_referrer_is_an_mlm_agent(): void
+    {
+        $referrer = $this->makeReferrer();
+        $referrer->forceFill(['mlm_role' => 'agente'])->save();
+
+        $this->makeSuperAdmin();
+
+        $company = Company::create([
+            'name'          => 'Attività Segnalata Da Agente',
+            'slug'          => 'attivita-da-agente-' . Str::random(4),
+            'email'         => 'attivita-da-agente@test.test',
+            'status'        => 'active',
+            'kyc_status'    => 'approved',
+            'currency_code' => 'KY',
+        ]);
+
+        $companyUser = User::create([
+            'company_id'          => $company->id,
+            'account_holder_type' => 'company',
+            'name'                => 'Titolare Segnalato Da Agente',
+            'email'               => 'titolare-agente-' . Str::random(6) . '@test.test',
+            'password'            => 'secret123',
+            'is_active'           => true,
+            'referred_by_user_id' => $referrer->id,
+        ]);
+        $companyUser->forceFill(['email_verified_at' => now()])->save();
+
+        app(ReferralBonusService::class)->awardTierOrFail($companyUser, ReferralBonusService::TIER_ATTIVITA);
+
+        $this->assertSame(10000, $this->referrerBalance($referrer)); // 100,00 KY anche a un agente
+        $this->assertSame(1, Transfer::where('idempotency_key', "referral_bonus_{$companyUser->id}_attivita")->count());
+    }
+
     public function test_no_bonus_when_amount_disabled(): void
     {
         $referrer = $this->makeReferrer();

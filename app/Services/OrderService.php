@@ -533,13 +533,14 @@ class OrderService
     }
 
     /**
-     * Il conto business principale dell'azienda: mai un sottoconto, mai il
-     * conto sistema.
+     * Il conto business principale dell'azienda: mai un sottoconto. Per Knm
+     * srl (gift card, prodotti propri) e' il conto sistema di produzione:
+     * passando da $company->accounts() la Cassa anonima (company_id NULL)
+     * non puo' comparire, quindi non serve escluderlo.
      */
     private function contoDelVenditore($company): Account
     {
         return $company->accounts()
-            ->where('is_system_account', false)
             ->where('owner_type', 'company')
             ->whereNull('parent_account_id')
             ->firstOrFail();

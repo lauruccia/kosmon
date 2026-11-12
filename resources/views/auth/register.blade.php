@@ -358,13 +358,13 @@
                         <label for="name">Nome e cognome</label>
                         <input id="name" name="name" type="text"
                             placeholder="Mario Rossi"
-                            value="{{ old('name') }}" required>
+                            value="{{ old('name', $prefill['name'] ?? '') }}" required>
                     </div>
                     <div class="field">
                         <label for="email">Email di accesso</label>
                         <input id="email" name="email" type="email"
                             placeholder="mario@esempio.it"
-                            value="{{ old('email') }}" required>
+                            value="{{ old('email', $prefill['email'] ?? '') }}" required>
                     </div>
                 </div>
                 <div class="two">
@@ -372,13 +372,13 @@
                         <label for="phone">Telefono</label>
                         <input id="phone" name="phone" type="tel"
                             placeholder="+39 333 0000000"
-                            value="{{ old('phone') }}">
+                            value="{{ old('phone', $prefill['phone'] ?? '') }}">
                     </div>
                     <div class="field">
                         <label for="fiscal_code">Codice fiscale</label>
                         <input id="fiscal_code" name="fiscal_code" type="text"
                             placeholder="RSSMRA80A01H501Z"
-                            value="{{ old('fiscal_code') }}">
+                            value="{{ old('fiscal_code', $prefill['fiscal_code'] ?? '') }}">
                     </div>
                 </div>
                 <div class="two">

@@ -992,7 +992,7 @@ class PortalController extends Controller
             ->orderByDesc('booked_at')
             ->get()
             ->pluck('toAccount')
-            ->filter(fn($a) => $a && !$a->is_system_account && $a->id !== $currentAccount->id)
+            ->filter(fn($a) => $a && !$a->isAnonymousSystemAccount() && $a->id !== $currentAccount->id)
             ->unique('id')
             ->take(8)
             ->values();

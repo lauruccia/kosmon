@@ -802,6 +802,22 @@ class Account extends Model
     }
 
     /**
+     * La Cassa "anonima": conto di sistema SENZA un'azienda dietro (quello
+     * creato dalla migration seed_cassa_circuito_account).
+     *
+     * Da non confondere con il conto sistema di produzione, che e' il conto
+     * principale di Knm srl: ha is_system_account = true MA anche un'azienda
+     * (company_id) con un intestatario vero, e deve poter RICEVERE KY come
+     * qualunque altro conto aziendale (acquisti shop, gift card, pagamenti
+     * dal portale, QR/NFC, API). Solo la Cassa anonima resta fuori dai
+     * flussi in cui qualcuno sceglie un destinatario.
+     */
+    public function isAnonymousSystemAccount(): bool
+    {
+        return (bool) $this->is_system_account && $this->company_id === null;
+    }
+
+    /**
      * Questo conto è il conto business principale di un'azienda (stesso
      * filtro di Company::primaryBusinessAccount())? Solo per questi conti
      * hanno senso le regole commerciali (isInDebit/allowedKyPercentages) sui

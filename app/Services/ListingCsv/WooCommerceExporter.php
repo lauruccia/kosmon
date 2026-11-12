@@ -33,13 +33,18 @@ final class WooCommerceExporter
     private ?array $categoryNames = null;
 
     /**
+     * @param  ?Company  $company  null = tutte le aziende (solo backoffice)
      * @param  bool  $onlyChanged  solo i prodotti mai esportati o cambiati dall'ultima volta
+     * @param  ?string  $category  slug della categoria (di primo livello) a cui limitare il file
+     * @param  ?list<int>  $ids  solo questi prodotti (selezione manuale dall'elenco)
      * @return array{rows: list<array<string,string>>, listings: list<Listing>}
      */
-    public function build(Company $company, bool $onlyChanged = false): array
+    public function build(?Company $company, bool $onlyChanged = false, ?string $category = null, ?array $ids = null): array
     {
         $listings = Listing::query()
-            ->where('company_id', $company->id)
+            ->when($company, fn ($q) => $q->where('company_id', $company->id))
+            ->when(filled($category), fn ($q) => $q->where('category', $category))
+            ->when($ids !== null, fn ($q) => $q->whereIn('id', $ids))
             ->where(fn ($q) => $q->whereNull('external_source')->orWhere('external_source', '!=', 'giftcard'))
             ->with(['variants.values.attribute', 'exportMark'])
             ->orderBy('id')

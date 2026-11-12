@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\PaymentReceivedNotification;
 use App\Services\ClientWebhookService;
 use App\Services\PaymentMandateService;
+use App\Services\RegistrationPrefillService;
 use App\Services\TransferBookingService;
 use App\Services\WebhookService;
 use Illuminate\Http\RedirectResponse;
@@ -112,6 +113,35 @@ class PaymentRequestController extends Controller
         }
 
         return $clientId;
+    }
+
+    /**
+     * GET /pay/{token}/inizia?c=CODICE
+     *
+     * Porta d'ingresso per chi arriva da un'applicazione del circuito (Lamèss).
+     * Aperta a tutti: se l'utente e' gia' dentro va dritto alla richiesta; se
+     * no, la richiesta diventa la destinazione del dopo-accesso (la stessa
+     * "intended URL" che usa gia' switchUser) e il codice breve, se valido,
+     * resta in sessione per precompilare la registrazione. Non rivela niente
+     * della richiesta: serve solo a smistare.
+     */
+    public function start(Request $request, string $token): RedirectResponse
+    {
+        $pr = PaymentRequest::where('token', $token)->firstOrFail();
+        $destinazione = route('portal.pay-request.show', $pr->token);
+
+        if ($request->user()) {
+            return redirect($destinazione);
+        }
+
+        $request->session()->put('url.intended', $destinazione);
+
+        $code = (string) $request->query('c', '');
+        if (app(RegistrationPrefillService::class)->peek($code) !== []) {
+            $request->session()->put('registration_prefill_code', $code);
+        }
+
+        return redirect()->route('login');
     }
 
     /** Mostra la pagina di pagamento. */
@@ -372,15 +402,16 @@ class PaymentRequestController extends Controller
         }
 
         // Se la richiesta è stata creata via API e-commerce con un return_url,
-        // riporta il cliente sul sito del negoziante invece che sulla dashboard KMoney.
+        // il cliente torna sul sito del negoziante. NON con un redirect diretto:
+        // questa risposta chiude un POST, e la CSP `form-action 'self'` vale su
+        // tutta la catena di redirect del form — il browser butterebbe via in
+        // silenzio il 302 verso il dominio del negozio, lasciando la pagina
+        // ferma su "Pagamento in corso..." a soldi gia' mossi (17/09/2026,
+        // stessa trappola di Stripe del 01/09). Si passa dalla nostra pagina,
+        // che poi naviga verso il negozio senza form di mezzo.
         if ($pr->return_url) {
-            $separator = str_contains($pr->return_url, '?') ? '&' : '?';
-
-            return redirect()->away($pr->return_url . $separator . http_build_query([
-                'kmoney_status'      => 'paid',
-                'kmoney_pr_uuid'     => $pr->uuid,
-                'kmoney_transfer_uuid' => $transfer->uuid,
-            ]));
+            return redirect()->route('portal.pay-request.show', $pr->token)
+                ->with('pay_request_return_to_shop', true);
         }
 
         return redirect()->route('portal.dashboard')

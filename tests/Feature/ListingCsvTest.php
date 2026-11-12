@@ -131,6 +131,103 @@ class ListingCsvTest extends TestCase
         $this->assertSame(['Torta'], array_column($rows, 'Name'));
     }
 
+    public function test_il_backoffice_esporta_tutte_le_aziende_e_puo_filtrare_per_categoria(): void
+    {
+        [$a] = $this->makeSeller('Alfa');
+        [$b] = $this->makeSeller('Beta');
+        $this->makeListing($a, 'Pc Alfa');
+        $this->makeListing($b, 'Pc Beta');
+        $this->makeListing($b, 'Torta Beta', ['category' => 'ristorazione']);
+        $this->makeListing($a, 'Gift', ['external_source' => 'giftcard', 'external_ref' => 'x']);
+        $admin = $this->makeAdmin();
+
+        $tutte = $this->parse($this->actingAs($admin)
+            ->get(route('admin.listings.csv.export', ['tutte' => 1]))->assertOk()->streamedContent());
+        $this->assertEqualsCanonicalizing(['Pc Alfa', 'Pc Beta', 'Torta Beta'], array_column($tutte, 'Name'));
+
+        $cat = $this->parse($this->actingAs($admin)
+            ->get(route('admin.listings.csv.export', ['tutte' => 1, 'categoria' => 'informatica']))->streamedContent());
+        $this->assertEqualsCanonicalizing(['Pc Alfa', 'Pc Beta'], array_column($cat, 'Name'));
+
+        $unaAzienda = $this->parse($this->actingAs($admin)
+            ->get(route('admin.listings.csv.export', ['company_id' => $b->id, 'categoria' => 'informatica']))->streamedContent());
+        $this->assertSame(['Pc Beta'], array_column($unaAzienda, 'Name'));
+    }
+
+    public function test_senza_azienda_e_senza_tutte_il_backoffice_non_esporta_e_il_venditore_non_vede_le_altre_aziende(): void
+    {
+        [$a, $userA] = $this->makeSeller('Alfa');
+        [$b] = $this->makeSeller('Beta');
+        $this->makeListing($a, 'Mio');
+        $this->makeListing($b, 'Altrui');
+        $admin = $this->makeAdmin();
+
+        $this->actingAs($admin)->get(route('admin.listings.csv.export'))->assertRedirect();
+
+        // "tutte" non apre niente al venditore: resta sulla sua azienda.
+        $rows = $this->parse($this->actingAs($userA)
+            ->get(route('portal.shop.csv.export', ['tutte' => 1]))->streamedContent());
+        $this->assertSame(['Mio'], array_column($rows, 'Name'));
+
+        $this->actingAs($userA)->get(route('admin.listings.csv.export', ['tutte' => 1]))->assertForbidden();
+    }
+
+    public function test_il_venditore_esporta_solo_una_categoria(): void
+    {
+        [$a, $userA] = $this->makeSeller('Alfa');
+        $this->makeListing($a, 'Pc');
+        $this->makeListing($a, 'Torta', ['category' => 'ristorazione']);
+
+        $rows = $this->parse($this->actingAs($userA)
+            ->get(route('portal.shop.csv.export', ['categoria' => 'ristorazione']))->streamedContent());
+
+        $this->assertSame(['Torta'], array_column($rows, 'Name'));
+    }
+
+    public function test_il_venditore_esporta_i_prodotti_spuntati_e_mai_quelli_di_altri(): void
+    {
+        [$a, $userA] = $this->makeSeller('Alfa');
+        [$b] = $this->makeSeller('Beta');
+        $uno = $this->makeListing($a, 'Uno');
+        $this->makeListing($a, 'Due');
+        $altrui = $this->makeListing($b, 'Altrui');
+
+        $rows = $this->parse($this->actingAs($userA)
+            ->post(route('portal.shop.csv.export-selected'), ['ids' => [$uno->id, $altrui->id]])
+            ->assertOk()->streamedContent());
+
+        $this->assertSame(['Uno'], array_column($rows, 'Name'));
+    }
+
+    public function test_nessun_prodotto_spuntato_non_esporta_tutto(): void
+    {
+        [$a, $userA] = $this->makeSeller('Alfa');
+        $this->makeListing($a, 'Uno');
+        $admin = $this->makeAdmin();
+
+        $this->actingAs($userA)->post(route('portal.shop.csv.export-selected'))
+            ->assertRedirect()->assertSessionHas('portal_error');
+        $this->actingAs($admin)->post(route('admin.listings.csv.export-selected'), ['ids' => []])
+            ->assertRedirect()->assertSessionHas('portal_error');
+    }
+
+    public function test_il_backoffice_esporta_i_prodotti_spuntati_di_aziende_diverse(): void
+    {
+        [$a] = $this->makeSeller('Alfa');
+        [$b] = $this->makeSeller('Beta');
+        $x = $this->makeListing($a, 'X');
+        $this->makeListing($a, 'Y');
+        $z = $this->makeListing($b, 'Z');
+        $gift = $this->makeListing($b, 'Gift', ['external_source' => 'giftcard', 'external_ref' => 'g']);
+        $admin = $this->makeAdmin();
+
+        $rows = $this->parse($this->actingAs($admin)
+            ->post(route('admin.listings.csv.export-selected'), ['ids' => [$x->id, $z->id, $gift->id]])
+            ->assertOk()->streamedContent());
+
+        $this->assertEqualsCanonicalizing(['X', 'Z'], array_column($rows, 'Name'));
+    }
+
     // ── Cosa e' cambiato dall'ultimo file ────────────────────────────────────
 
     public function test_prezzo_giacenza_e_percentuale_cambiati_dopo_l_export_vengono_segnalati(): void

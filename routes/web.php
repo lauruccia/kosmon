@@ -255,6 +255,10 @@ Route::get('/termini', fn() => view('legal.terms'))->name('legal.terms');
 Route::get('/cookie-policy', fn() => view('legal.cookies'))->name('legal.cookies');
 Route::get('/contact', fn() => redirect('/#contact'))->name('contact');
 
+// Avvio del pagamento di una richiesta da parte di un'applicazione del circuito
+// (Lamèss): aperta a tutti, decide da sola se mandare al login o alla richiesta.
+Route::get('/pay/{token}/inizia', [PaymentRequestController::class, 'start'])->name('portal.pay-request.start')->middleware('throttle:30,1');
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->name('login.attempt')->middleware('throttle:10,1');
@@ -332,7 +336,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/email/verifica', fn () => view('auth.verify-email'))->name('verification.notice');
     Route::get('/email/verify/{id}/{hash}', function (\Illuminate\Foundation\Auth\EmailVerificationRequest $request) {
         $request->fulfill();
-        return redirect()->route('portal.dashboard')->with('portal_success', 'Email verificata correttamente.');
+        $ritorno = app(\App\Services\PostVerificationReturn::class)->pull((int) $request->user()->id);
+        return redirect($ritorno ?? route('portal.dashboard', [], false))->with('portal_success', 'Email verificata correttamente.');
     })->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
     Route::post('/email/verification-notification', function (\Illuminate\Http\Request $request) {
         if ($request->user()->hasVerifiedEmail()) {
@@ -580,6 +585,7 @@ Route::middleware(['auth', 'verified', 'twofactor', 'onboarding', 'agent.contrac
     // /shop/i-miei-prodotti, quindi sopra /shop/{listing} come le altre.
     Route::get('/shop/i-miei-prodotti/csv', [\App\Http\Controllers\ListingCsvController::class, 'index'])->name('portal.shop.csv.index');
     Route::get('/shop/i-miei-prodotti/csv/esporta', [\App\Http\Controllers\ListingCsvController::class, 'export'])->name('portal.shop.csv.export');
+    Route::post('/shop/i-miei-prodotti/csv/esporta', [\App\Http\Controllers\ListingCsvController::class, 'export'])->name('portal.shop.csv.export-selected')->middleware('throttle:30,1');
     Route::post('/shop/i-miei-prodotti/csv/analizza', [\App\Http\Controllers\ListingCsvController::class, 'analyze'])->name('portal.shop.csv.analyze')->middleware('throttle:20,1');
     Route::post('/shop/i-miei-prodotti/csv/importa', [\App\Http\Controllers\ListingCsvController::class, 'import'])->name('portal.shop.csv.import')->middleware('throttle:20,1');
     // "Offerte della settimana" (2026-08-13): stesso motivo di cui sopra,
@@ -1212,6 +1218,7 @@ Route::get('/admin/contratto/firme/{signature}/pdf', [AdminContractController::c
     // Export/import CSV prodotti per conto di un'azienda (05/11/2026).
     Route::get('/admin/listings/csv', [\App\Http\Controllers\ListingCsvController::class, 'index'])->name('admin.listings.csv.index')->middleware('backoffice');
     Route::get('/admin/listings/csv/esporta', [\App\Http\Controllers\ListingCsvController::class, 'export'])->name('admin.listings.csv.export')->middleware('backoffice');
+    Route::post('/admin/listings/csv/esporta', [\App\Http\Controllers\ListingCsvController::class, 'export'])->name('admin.listings.csv.export-selected')->middleware(['backoffice', 'throttle:30,1']);
     Route::post('/admin/listings/csv/analizza', [\App\Http\Controllers\ListingCsvController::class, 'analyze'])->name('admin.listings.csv.analyze')->middleware(['backoffice', 'throttle:20,1']);
     Route::post('/admin/listings/csv/importa', [\App\Http\Controllers\ListingCsvController::class, 'import'])->name('admin.listings.csv.import')->middleware(['backoffice', 'throttle:20,1']);
 

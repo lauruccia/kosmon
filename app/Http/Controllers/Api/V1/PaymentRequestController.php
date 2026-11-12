@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\PaymentRequest;
+use App\Services\RegistrationPrefillService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -95,6 +96,14 @@ class PaymentRequestController extends Controller
      *                                  restituito nella risposta per costruire i propri link.
      *   cancel_url             string   opzionale, max 500
      *   expires_in_minutes     int      opzionale, 1-1440, default 30
+     *   payer                  object   opzionale — dati noti del pagatore (name, email, phone,
+     *                                  fiscal_code, tutti facoltativi). Servono SOLO a
+     *                                  precompilare l'apertura del conto se il pagatore non ne
+     *                                  ha uno: la risposta contiene `checkout_url`, l'indirizzo
+     *                                  a cui mandarlo (porta d'ingresso unica: login o
+     *                                  registrazione precompilata, poi la richiesta). I dati
+     *                                  restano in cache poche decine di minuti e non finiscono
+     *                                  mai nell'indirizzo, solo un codice breve.
      */
     public function store(Request $request): JsonResponse
     {
@@ -112,6 +121,11 @@ class PaymentRequestController extends Controller
             'return_url'          => ['nullable', 'string', 'url', 'max:500'],
             'cancel_url'          => ['nullable', 'string', 'url', 'max:500'],
             'expires_in_minutes'  => ['nullable', 'integer', 'min:1', 'max:1440'],
+            'payer'               => ['nullable', 'array'],
+            'payer.name'          => ['nullable', 'string', 'max:120'],
+            'payer.email'         => ['nullable', 'string', 'max:190'],
+            'payer.phone'         => ['nullable', 'string', 'max:30'],
+            'payer.fiscal_code'   => ['nullable', 'string', 'max:50'],
         ]);
 
         $account = Account::where('company_id', $company->id)
@@ -134,7 +148,11 @@ class PaymentRequestController extends Controller
                 ->first();
 
             if ($existing && ! $existing->isExpired()) {
-                return response()->json(['data' => $this->formatRequest($existing, $account)], 200);
+                return response()->json(['data' => $this->withCheckoutUrl(
+                    $this->formatRequest($existing, $account),
+                    $existing,
+                    $data['payer'] ?? null,
+                )], 200);
             }
         }
 
@@ -151,7 +169,11 @@ class PaymentRequestController extends Controller
             'expires_at'          => now()->addMinutes((int) ($data['expires_in_minutes'] ?? 30)),
         ]);
 
-        return response()->json(['data' => $this->formatRequest($pr, $account)], 201);
+        return response()->json(['data' => $this->withCheckoutUrl(
+            $this->formatRequest($pr, $account),
+            $pr,
+            $data['payer'] ?? null,
+        )], 201);
     }
 
     /**
@@ -179,6 +201,32 @@ class PaymentRequestController extends Controller
         }
 
         return response()->json(['data' => $this->formatRequest($pr, $account)]);
+    }
+
+    /**
+     * Aggiunge `checkout_url`: la porta d'ingresso per il pagatore. Con i dati
+     * del pagatore porta un codice breve nuovo (anche sul retry idempotente: i
+     * codici scadono, la richiesta no).
+     *
+     * @param  array<string, mixed>  $formatted
+     * @param  array<string, mixed>|null  $payer
+     * @return array<string, mixed>
+     */
+    private function withCheckoutUrl(array $formatted, PaymentRequest $pr, ?array $payer): array
+    {
+        if ($pr->status !== 'pending') {
+            return $formatted;
+        }
+
+        $url = route('portal.pay-request.start', $pr->token);
+
+        if (is_array($payer) && array_filter($payer) !== []) {
+            $url .= '?c=' . app(RegistrationPrefillService::class)->issue($payer);
+        }
+
+        $formatted['checkout_url'] = $url;
+
+        return $formatted;
     }
 
     private function formatRequest(PaymentRequest $pr, ?Account $viewer): array

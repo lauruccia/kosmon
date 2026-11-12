@@ -172,6 +172,26 @@ class PaymentRequest extends Model
         return route('portal.pay-request.show', $this->token);
     }
 
+    /**
+     * Indirizzo di ritorno al negozio dopo il pagamento, con l'esito in coda
+     * (kmoney_status, kmoney_pr_uuid, kmoney_transfer_uuid). Null se la
+     * richiesta non ha un return_url o non e' pagata.
+     */
+    public function returnUrlAfterPayment(): ?string
+    {
+        if (! $this->return_url || ! $this->isPaid()) {
+            return null;
+        }
+
+        $separator = str_contains($this->return_url, '?') ? '&' : '?';
+
+        return $this->return_url . $separator . http_build_query(array_filter([
+            'kmoney_status'        => 'paid',
+            'kmoney_pr_uuid'       => $this->uuid,
+            'kmoney_transfer_uuid' => $this->transfer?->uuid,
+        ]));
+    }
+
     public static function generateUniqueToken(): string
     {
         do {

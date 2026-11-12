@@ -43,21 +43,29 @@ class ListingCsvController extends Controller
 
     public function export(Request $request, WooCommerceExporter $exporter): StreamedResponse|RedirectResponse
     {
-        $ctx = $this->context($request);
+        $ctx = $this->context($request, allowAll: true);
         if ($ctx instanceof RedirectResponse) {
             return $ctx;
         }
-        [$company] = $ctx;
+        [$company] = $ctx;   // null = tutte le aziende (solo backoffice, con ?tutte=1)
 
-        $built = $exporter->build($company, $request->boolean('solo_modificati'));
+        $category = $request->filled('categoria') ? Str::limit((string) $request->input('categoria'), 80, '') : null;
+        // Selezione manuale dall'elenco prodotti: solo questi id (e sempre solo quelli dell'azienda del venditore).
+        // Via POST la selezione c'e' sempre: nessun id spuntato vuol dire "niente", mai "tutto".
+        $ids = $request->isMethod('post')
+            ? array_values(array_unique(array_filter(array_map('intval', (array) $request->input('ids')))))
+            : null;
+        $built = $exporter->build($company, $request->boolean('solo_modificati'), $category, $ids);
 
         if ($built['listings'] === []) {
             return back()->with('portal_error', $request->boolean('solo_modificati')
                 ? 'Nessun prodotto e\' cambiato dall\'ultimo file: niente da esportare.'
-                : 'Non ci sono prodotti da esportare.');
+                : ($ids !== null ? 'Seleziona almeno un prodotto da esportare.'
+                    : 'Non ci sono prodotti da esportare' . ($category ? ' in questa categoria.' : '.')));
         }
 
-        $name = 'prodotti-' . Str::slug($company->name) . '-' . now()->format('Y-m-d') . '.csv';
+        $name = 'prodotti-' . ($company ? Str::slug($company->name) : 'tutte-le-aziende')
+            . ($ids !== null ? '-selezione' : '') . ($category ? '-' . Str::slug($category) : '') . '-' . now()->format('Y-m-d') . '.csv';
 
         return response()->streamDownload(function () use ($exporter, $built) {
             $out = fopen('php://output', 'w');
@@ -143,7 +151,7 @@ class ListingCsvController extends Controller
     // ── Interni ──────────────────────────────────────────────────────────────
 
     /** @return array{0: ?Company, 1: ?\App\Models\Account, 2: bool}|RedirectResponse */
-    private function context(Request $request, bool $needCompany = true, bool $forImport = false): array|RedirectResponse
+    private function context(Request $request, bool $needCompany = true, bool $forImport = false, bool $allowAll = false): array|RedirectResponse
     {
         $user = $request->user();
         $admin = str_starts_with((string) $request->route()?->getName(), 'admin.');
@@ -160,6 +168,10 @@ class ListingCsvController extends Controller
                 return redirect()->route('portal.shop')
                     ->with('portal_error', 'L\'esportazione dei prodotti e\' disponibile solo per utenti collegati a un\'azienda.');
             }
+        }
+
+        if ($company === null && $allowAll && $admin && ($request->boolean('tutte') || $request->isMethod('post'))) {
+            return [null, null, true];
         }
 
         if ($company === null) {
@@ -227,6 +239,7 @@ class ListingCsvController extends Controller
             'urls'       => [
                 'index'   => route($this->routeName($admin, 'index')),
                 'export'  => route($this->routeName($admin, 'export'), $q),
+                'export_base' => route($this->routeName($admin, 'export')),
                 'analyze' => route($this->routeName($admin, 'analyze')),
                 'import'  => route($this->routeName($admin, 'import')),
             ],

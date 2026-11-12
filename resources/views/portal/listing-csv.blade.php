@@ -41,6 +41,27 @@
         <button type="submit" class="cta">Apri</button>
     </form>
 </section>
+
+@unless($company)
+<section class="card light-card" style="margin-bottom:16px;">
+    <div class="section-title">Esporta tutte le aziende</div>
+    <p style="margin:6px 0 12px;">Un solo file con i prodotti di tutte le aziende, oppure di una sola categoria. Per importare un file serve invece scegliere l'azienda qui sopra.</p>
+    <form method="GET" action="{{ $urls['export_base'] }}" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+        <input type="hidden" name="tutte" value="1">
+        <div style="min-width:240px;">
+            <label for="categoria_tutte"><strong>Categoria</strong></label>
+            <select name="categoria" id="categoria_tutte" style="width:100%;">
+                <option value="">Tutte le categorie</option>
+                @foreach($categories as $cat)
+                    <option value="{{ $cat->slug }}">{{ $cat->name }}</option>
+                @endforeach
+            </select>
+        </div>
+        <button type="submit" class="cta">Scarica</button>
+        <button type="submit" name="solo_modificati" value="1" class="cta secondary">Solo da riallineare</button>
+    </form>
+</section>
+@endunless
 @endif
 
 @if($company)
@@ -125,10 +146,20 @@
             Lo importi in WooCommerce da <em>Prodotti › Importa</em> (la percentuale va nel campo
             <code>_kmoney_ky_percentage</code>) e nell'altro portale (ksm). Il prezzo è il prezzo base: le offerte della settimana non escono.
         </p>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-            <a class="cta" href="{{ $urls['export'] }}">Scarica tutti i prodotti ({{ $total }})</a>
-            <a class="cta secondary" href="{{ $urls['export'] }}{{ str_contains($urls['export'], '?') ? '&' : '?' }}solo_modificati=1">Solo da riallineare ({{ count($changed) }})</a>
-        </div>
+        <form method="GET" action="{{ $urls['export_base'] }}" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+            @if($admin)<input type="hidden" name="company_id" value="{{ $company->id }}">@endif
+            <div style="min-width:220px;">
+                <label for="categoria"><strong>Categoria</strong></label>
+                <select name="categoria" id="categoria" style="width:100%;">
+                    <option value="">Tutte le categorie</option>
+                    @foreach($categories as $cat)
+                        <option value="{{ $cat->slug }}">{{ $cat->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <button type="submit" class="cta">Scarica ({{ $total }} prodotti)</button>
+            <button type="submit" name="solo_modificati" value="1" class="cta secondary">Solo da riallineare ({{ count($changed) }})</button>
+        </form>
     </section>
 
     {{-- ── Da riallineare ────────────────────────────────────────────────── --}}

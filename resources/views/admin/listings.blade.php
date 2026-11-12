@@ -62,10 +62,16 @@
     @if($listings->isEmpty())
         <div class="empty-state">Nessun prodotto trovato{{ $search || $statusFilter ? ' per i filtri selezionati' : '' }}.</div>
     @else
+    <form id="csv-sel" method="POST" action="{{ url('/admin/listings/csv/esporta') }}" style="display:none;">@csrf</form>
+    <div style="margin-bottom:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+        <button type="submit" form="csv-sel" id="csv-go" class="cta secondary" disabled>Esporta selezionati (CSV)</button>
+        <span class="subtle" id="csv-count" style="font-size:12px;">Spunta i prodotti nella prima colonna.</span>
+    </div>
     <div style="overflow-x:auto;">
         <table class="admin-table" style="min-width:940px;">
             <thead>
                 <tr>
+                    <th style="width:28px;"><input type="checkbox" id="csv-all" title="Seleziona tutti in questa pagina"></th>
                     <th>Prodotto</th>
                     <th>Azienda</th>
                     <th>Categoria</th>
@@ -80,6 +86,7 @@
             <tbody>
                 @foreach($listings as $listing)
                 <tr>
+                    <td><input type="checkbox" class="csv-pick" name="ids[]" value="{{ $listing->id }}" form="csv-sel"></td>
                     <td>
                         <a href="{{ route('portal.shop.show', $listing) }}" target="_blank" style="font-weight:700;color:var(--primary);text-decoration:none;">
                             {{ $listing->title }}
@@ -171,5 +178,22 @@
     .listing-status-select.status-draft { background-color: var(--warning-soft); color: var(--warning); border-color: rgba(120,53,15,.15); }
     .listing-status-select.status-expired { background-color: var(--surface-soft); color: var(--ink-soft); border-color: var(--line); }
 </style>
+
+<script>
+(function () {
+    var all = document.getElementById('csv-all'), go = document.getElementById('csv-go'), cnt = document.getElementById('csv-count');
+    var picks = Array.prototype.slice.call(document.querySelectorAll('.csv-pick'));
+    if (!go || !picks.length) return;
+    function refresh() {
+        var n = picks.filter(function (c) { return c.checked; }).length;
+        go.disabled = n === 0;
+        if (cnt) cnt.textContent = n ? n + ' selezionati' : 'Spunta i prodotti da esportare.';
+        if (all) all.checked = n === picks.length;
+    }
+    picks.forEach(function (c) { c.addEventListener('change', refresh); });
+    if (all) all.addEventListener('change', function () { picks.forEach(function (c) { c.checked = all.checked; }); refresh(); });
+    refresh();
+})();
+</script>
 
 @endsection

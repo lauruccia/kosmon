@@ -674,7 +674,7 @@ class PaymentMandateService
         $account = Account::query()
             ->with('company')
             ->where('uuid', $accountNumber)
-            ->where('is_system_account', false)
+            ->where(fn ($q) => $q->where('is_system_account', false)->orWhereNotNull('company_id'))
             ->first();
 
         if (! $account) {
