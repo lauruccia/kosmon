@@ -157,7 +157,7 @@ class AdminController extends Controller
 
         // Filtro per stato (booked / pending / rejected)
         $statusFilter = trim((string) $request->query('status', ''));
-        if (in_array($statusFilter, ['booked', 'pending', 'rejected'], true)) {
+        if (in_array($statusFilter, ['booked', 'pending', 'rejected', 'expired'], true)) {
             $transfersQuery->where('status', $statusFilter);
         }
 
@@ -1223,21 +1223,29 @@ class AdminController extends Controller
             }
         }
 
-        // 3. Aziende vicine al limite di credito (saldo < 10% del massimale)
-        $nearLimit = Account::with(['company:id,name', 'creditLimits'])
+        // 3. Conti vicini al limite di credito (usato oltre il 90% del massimale)
+        //
+        // Il massimale e' quello VERO, Account::massimale(): il piu' alto fra il
+        // fido del conto e il limite dell'intestatario, piu' le quote pagate in
+        // KY — lo stesso numero che usano il motore dei pagamenti e la bacheca.
+        // Fino al 12/11/2026 qui si leggeva solo il fido del conto, e un conto
+        // con il vecchio fido da 50 KY e un massimale da 3.000 sull'utente
+        // finiva fra gli alert HIGH con mezzo plafond ancora libero.
+        // Solo i conti gia' sotto zero: gli altri non possono essere al limite.
+        $nearLimit = Account::with(['company:id,name', 'creditLimits', 'ownerUser'])
             ->where('status', 'active')
             ->where('is_system_account', false)
+            ->whereNull('parent_account_id')
             ->where('allow_negative_balance', true)
-            ->whereHas('creditLimits')
+            ->where('available_balance', '<', 0)
             ->get()
             ->filter(function ($a) {
-                $limit = (int) ($a->activeCreditLimit()?->credit_limit ?? 0);
-                return $limit > 0 && $a->available_balance < 0
-                    && abs($a->available_balance) > $limit * 0.9;
+                $limit = $a->massimale();
+                return $limit > 0 && abs($a->available_balance) > $limit * 0.9;
             });
 
         foreach ($nearLimit as $a) {
-            $climit = (int) ($a->activeCreditLimit()?->credit_limit ?? 0);
+            $climit = $a->massimale();
             $anomalies->push([
                 'type'     => 'near_credit_limit',
                 'severity' => 'high',

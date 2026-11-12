@@ -36,6 +36,8 @@ use Illuminate\Support\Str;
  */
 class CompanyAccountFeePayment extends Model implements FeePayment
 {
+    use \App\Models\Concerns\RecordsFailedPayment;
+
     use HasFactory;
 
     public const METHOD_STRIPE = 'stripe';
@@ -153,5 +155,31 @@ class CompanyAccountFeePayment extends Model implements FeePayment
     public function getBankTransferReferenceAttribute(): string
     {
         return 'APERTURA-' . strtoupper(substr(str_replace('-', '', (string) $this->uuid), 0, 10));
+    }
+
+    /**
+     * Una quota non pagata: checkout in euro abbandonato o rifiutato, oppure
+     * quota annullata dal backoffice. Se era da pagare in KY l'importo e' in KY.
+     */
+    public function failedPaymentPayload(): ?array
+    {
+        if (! in_array($this->status, [self::STATUS_FAILED, self::STATUS_CANCELLED], true)) {
+            return null;
+        }
+
+        $inKy = $this->payment_method === self::METHOD_KY;
+
+        return [
+            'outcome'         => $this->status === self::STATUS_CANCELLED ? \App\Models\FailedPaymentAttempt::OUTCOME_CANCELLED : \App\Models\FailedPaymentAttempt::OUTCOME_FAILED,
+            'reason_code'     => $this->status === self::STATUS_CANCELLED ? 'annullata' : 'checkout_non_concluso',
+            'reason'          => $this->admin_notes,
+            'channel'         => 'eur_company_account_fee',
+            'currency'        => $inKy ? 'KY' : 'EUR',
+            'amount'          => $inKy ? $this->ky_amount : $this->amount_eur_cents,
+            'from_account_id' => $this->account_id,
+            'user_id'         => $this->user_id,
+            'description'     => 'Quota apertura conto',
+            'context'         => ['payment_method' => $this->payment_method],
+        ];
     }
 }

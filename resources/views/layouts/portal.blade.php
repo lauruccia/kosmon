@@ -1851,6 +1851,7 @@
                             <a data-ag="conti" data-ao="2" class="sidebar-link {{ ($activeNav ?? '') === 'transfers' ? 'active' : '' }}" href="{{ route('admin.transfers.index') }}"><span class="nav-icon">MV</span><span>Movimenti</span></a>
                             <div class="sidebar-nav-group">
                                 <a class="sidebar-sublink {{ ($activeNav ?? '') === 'transfers' ? 'active' : '' }}" href="{{ route('admin.transfers.index') }}"><span class="subnav-icon">ST</span><span>Storni</span></a>
+                                <a class="sidebar-sublink {{ ($activeNav ?? '') === 'failed-payments' ? 'active' : '' }}" href="{{ route('admin.failed-payments.index') }}"><span class="subnav-icon">NR</span><span>Non riusciti</span></a>
                                 <a class="sidebar-sublink {{ ($activeNav ?? '') === 'report' ? 'active' : '' }}" href="{{ route('admin.report') }}"><span class="subnav-icon">RP</span><span>Rapporti</span></a>
                             </div>
                             @if(auth()->user()?->is_super_admin)

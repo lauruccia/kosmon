@@ -49,6 +49,8 @@ use Illuminate\Support\Str;
  */
 class TextPaymentRequest extends Model
 {
+    use \App\Models\Concerns\RecordsFailedPayment;
+
     protected $fillable = [
         'uuid',
         'from_account_id',
@@ -175,5 +177,40 @@ class TextPaymentRequest extends Model
             'rejected', 'cancelled', 'expired' => 'pink',
             default => '',
         };
+    }
+
+    /**
+     * ATTENZIONE ai nomi: in questa tabella `to_account_id` e' il DEBITORE
+     * (chi approva e paga) e `from_account_id` chi ha emesso la richiesta. Nel
+     * registro dei pagamenti non riusciti «from» e' sempre chi paga, quindi
+     * qui i due si scambiano.
+     */
+    public function failedPaymentPayload(): ?array
+    {
+        $outcome = match ($this->status) {
+            'expired'   => \App\Models\FailedPaymentAttempt::OUTCOME_EXPIRED,
+            'cancelled' => \App\Models\FailedPaymentAttempt::OUTCOME_CANCELLED,
+            'rejected'  => \App\Models\FailedPaymentAttempt::OUTCOME_DECLINED,
+            default     => null,
+        };
+
+        if ($outcome === null) {
+            return null;
+        }
+
+        return [
+            'outcome'         => $outcome,
+            'reason_code'     => match ($outcome) {
+                \App\Models\FailedPaymentAttempt::OUTCOME_EXPIRED   => 'non_saldata',
+                \App\Models\FailedPaymentAttempt::OUTCOME_CANCELLED => 'annullata',
+                default                => 'rifiutata_debitore',
+            },
+            'channel'         => 'text_request',
+            'amount'          => $this->amount,
+            'from_account_id' => $this->to_account_id,
+            'to_account_id'   => $this->from_account_id,
+            'user_id'         => $this->created_by,
+            'description'     => $this->causale,
+        ];
     }
 }

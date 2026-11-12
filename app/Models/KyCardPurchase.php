@@ -56,6 +56,8 @@ use Illuminate\Support\Str;
  */
 class KyCardPurchase extends Model
 {
+    use \App\Models\Concerns\RecordsFailedPayment;
+
     protected $fillable = [
         'uuid', 'ky_card_id', 'account_id', 'user_id',
         'price_eur_cents', 'ky_amount', 'status', 'payment_method',
@@ -136,5 +138,26 @@ class KyCardPurchase extends Model
     public function getPriceEurAttribute(): float
     {
         return $this->price_eur_cents / 100;
+    }
+
+    /** Un acquisto di KYCard in euro (carta, PayPal, bonifico) non concluso. */
+    public function failedPaymentPayload(): ?array
+    {
+        if (! in_array($this->status, ['failed', 'cancelled', 'expired'], true)) {
+            return null;
+        }
+
+        return [
+            'outcome'         => $this->status === 'cancelled' ? \App\Models\FailedPaymentAttempt::OUTCOME_CANCELLED : \App\Models\FailedPaymentAttempt::OUTCOME_FAILED,
+            'reason_code'     => 'checkout_non_concluso',
+            'reason'          => $this->admin_notes,
+            'channel'         => 'eur_kycard',
+            'currency'        => 'EUR',
+            'amount'          => $this->price_eur_cents,
+            'from_account_id' => $this->account_id,
+            'user_id'         => $this->user_id,
+            'description'     => 'Acquisto KYCard',
+            'context'         => ['payment_method' => $this->payment_method],
+        ];
     }
 }

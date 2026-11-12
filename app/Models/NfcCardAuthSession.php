@@ -41,6 +41,8 @@ use Illuminate\Support\Str;
  */
 class NfcCardAuthSession extends Model
 {
+    use \App\Models\Concerns\RecordsFailedPayment;
+
     protected $fillable = [
         'nonce', 'nfc_card_id', 'merchant_company_id', 'merchant_account_id',
         'amount', 'description', 'status', 'transfer_uuid', 'expires_at',
@@ -82,5 +84,33 @@ class NfcCardAuthSession extends Model
     public function isExpired(): bool
     {
         return $this->status === 'pending' && $this->expires_at->isPast();
+    }
+
+    /**
+     * Un incasso con carta NFC chiesto al POS e mai concluso: carta non
+     * avvicinata in tempo, oppure avvicinata e rifiutata. Qui si conosce solo
+     * chi doveva incassare: il conto della carta lo sa il motore, e se il
+     * rifiuto viene da li' la riga e' gia' la sua (vedi FailedPaymentRecorder).
+     */
+    public function failedPaymentPayload(): ?array
+    {
+        $outcome = match ($this->status) {
+            'expired' => \App\Models\FailedPaymentAttempt::OUTCOME_EXPIRED,
+            'failed'  => \App\Models\FailedPaymentAttempt::OUTCOME_FAILED,
+            default   => null,
+        };
+
+        if ($outcome === null) {
+            return null;
+        }
+
+        return [
+            'outcome'       => $outcome,
+            'reason_code'   => $outcome === \App\Models\FailedPaymentAttempt::OUTCOME_EXPIRED ? 'non_saldata' : 'rifiutato',
+            'channel'       => 'nfc_card_session',
+            'amount'        => $this->amount,
+            'to_account_id' => $this->merchant_account_id,
+            'description'   => $this->description,
+        ];
     }
 }

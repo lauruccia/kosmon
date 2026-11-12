@@ -52,6 +52,13 @@ class TransferBookingService
 
     public const RIFIUTO_SICUREZZA = 'sicurezza';
 
+    /**
+     * Ne' l'una ne' l'altra: un'operazione rifiutata per un motivo che non e'
+     * finanziario ma che non deve nemmeno concorrere al blocco del conto.
+     * Usata solo dalla conferma di una richiesta (vedi confirmRequest()).
+     */
+    public const RIFIUTO_OPERATIVO = 'operativo';
+
 
     public function book(array $attributes): Transfer
     {
@@ -113,6 +120,7 @@ class TransferBookingService
                 $attributes,
                 $e->getMessage(),
                 $e instanceof FinancialException ? self::RIFIUTO_CONTABILE : self::RIFIUTO_SICUREZZA,
+                self::reasonCodeFor($e),
             );
             throw $e;
         }
@@ -183,8 +191,50 @@ class TransferBookingService
 
     public function confirmRequest(Transfer $transfer, int $confirmedBy, ?string $ipAddress = null): Transfer
     {
-        $this->assertNotAnomalousActivity((int) $transfer->from_account_id, $confirmedBy, $ipAddress, ['amount' => $transfer->amount]);
+        $this->assertNotAnomalousActivity((int) $transfer->from_account_id, $confirmedBy, $ipAddress, [
+            'amount'        => $transfer->amount,
+            'to_account_id' => $transfer->to_account_id,
+            'kind'          => $transfer->kind,
+        ]);
 
+        try {
+            return $this->confirmRequestInTransaction($transfer, $confirmedBy, $ipAddress);
+        } catch (RuntimeException $e) {
+            // Fino al 12/11/2026 una conferma rifiutata (il debitore che nel
+            // frattempo ha finito il plafond) non lasciava traccia da nessuna
+            // parte: la richiesta restava «in attesa» e basta. La richiesta
+            // resta in attesa anche adesso — si puo' riprovare — ma il
+            // tentativo resta scritto.
+            //
+            // Classe: i rifiuti finanziari sono contabili come in book(). Gli
+            // altri NON vengono marcati «sicurezza», a differenza di book():
+            // qui non si scriveva nulla, e marcarli adesso farebbe scattare il
+            // blocco del conto dopo tre conferme andate male, che e' una
+            // regola nuova che nessuno ha chiesto. Un doppio clic su una
+            // richiesta gia' confermata non si registra affatto.
+            if ($e->getMessage() !== 'Solo le richieste in attesa possono essere confermate.') {
+                $this->recordRejectedAttempt(
+                    [
+                        'initiated_by'    => $confirmedBy,
+                        'ip_address'      => $ipAddress,
+                        'from_account_id' => $transfer->from_account_id,
+                        'to_account_id'   => $transfer->to_account_id,
+                        'amount'          => $transfer->amount,
+                        'kind'            => $transfer->kind,
+                        'description'     => $transfer->description,
+                    ],
+                    $e->getMessage(),
+                    $e instanceof FinancialException ? self::RIFIUTO_CONTABILE : self::RIFIUTO_OPERATIVO,
+                    self::reasonCodeFor($e),
+                );
+            }
+
+            throw $e;
+        }
+    }
+
+    private function confirmRequestInTransaction(Transfer $transfer, int $confirmedBy, ?string $ipAddress): Transfer
+    {
         return DB::transaction(function () use ($transfer, $confirmedBy, $ipAddress) {
             $pendingTransfer = Transfer::query()
                 ->with(['fromAccount.company', 'fromAccount.ownerUser', 'toAccount.company', 'toAccount.ownerUser', 'ledgerEntries'])
@@ -593,6 +643,8 @@ class TransferBookingService
                     'reason'         => 'account_locked',
                     'locked_until'   => $account->locked_until->toIso8601String(),
                     'from_account_id'=> $fromAccountId,
+                    'to_account_id'  => $attributes['to_account_id'] ?? null,
+                    'kind'           => $attributes['kind'] ?? null,
                     'amount'         => $attributes['amount'] ?? null,
                 ],
             ]);
@@ -639,7 +691,24 @@ class TransferBookingService
         }
     }
 
-    public function recordRejectedAttempt(array $attributes, string $reason, string $reasonClass = self::RIFIUTO_SICUREZZA): void
+    /**
+     * Il motivo di un rifiuto in una parola, per poterlo filtrare nel registro
+     * dei pagamenti non riusciti senza leggere la frase.
+     */
+    public static function reasonCodeFor(\Throwable $e): string
+    {
+        return match (true) {
+            $e instanceof SingleTransferLimitExceededException => 'limite_per_movimento',
+            $e instanceof DailyLimitExceededException => 'limite_giornaliero',
+            $e instanceof MonthlyLimitExceededException => 'limite_mensile',
+            $e instanceof CircuitCapacityExceededException => 'capienza_circuito',
+            $e instanceof CreditExposureExceededException,
+            $e instanceof NegativeBalanceLimitExceededException => 'saldo_insufficiente',
+            default => 'rifiutato',
+        };
+    }
+
+    public function recordRejectedAttempt(array $attributes, string $reason, string $reasonClass = self::RIFIUTO_SICUREZZA, ?string $reasonCode = null): void
     {
         AuditLog::create([
             'actor_user_id' => $attributes['initiated_by'] ?? null,
@@ -652,10 +721,15 @@ class TransferBookingService
                 // Contabile o di sicurezza: e' questa riga a decidere se il
                 // tentativo concorre al blocco temporaneo del conto.
                 'reason_class' => $reasonClass,
+                'reason_code' => $reasonCode,
                 'from_account_id' => $attributes['from_account_id'] ?? null,
                 'to_account_id' => $attributes['to_account_id'] ?? null,
                 'amount' => $attributes['amount'] ?? null,
                 'idempotency_key' => $attributes['idempotency_key'] ?? null,
+                // Tipo e causale: servono al registro dei pagamenti non
+                // riusciti per dire DA DOVE arrivava il tentativo.
+                'kind' => $attributes['kind'] ?? null,
+                'description' => isset($attributes['description']) ? mb_substr((string) $attributes['description'], 0, 255) : null,
             ],
         ]);
     }

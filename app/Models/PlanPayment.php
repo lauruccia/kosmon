@@ -33,6 +33,8 @@ use Illuminate\Support\Str;
  */
 class PlanPayment extends Model
 {
+    use \App\Models\Concerns\RecordsFailedPayment;
+
     use HasFactory;
 
     protected $fillable = [
@@ -75,5 +77,26 @@ class PlanPayment extends Model
     public function getBankTransferReferenceAttribute(): string
     {
         return 'KMPIANO-' . str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
+    }
+
+    /** Il pagamento in euro di un cambio piano non concluso. */
+    public function failedPaymentPayload(): ?array
+    {
+        if (! in_array($this->status, ['failed', 'cancelled', 'expired'], true)) {
+            return null;
+        }
+
+        return [
+            'outcome'         => $this->status === 'cancelled' ? \App\Models\FailedPaymentAttempt::OUTCOME_CANCELLED : \App\Models\FailedPaymentAttempt::OUTCOME_FAILED,
+            'reason_code'     => 'checkout_non_concluso',
+            'reason'          => $this->admin_notes,
+            'channel'         => 'eur_plan',
+            'currency'        => 'EUR',
+            'amount'          => $this->amount_cents,
+            'from_account_id' => \App\Models\Company::query()->find($this->company_id)?->primaryBusinessAccount()?->id,
+            'user_id'         => $this->user_id,
+            'description'     => 'Cambio piano',
+            'context'         => ['payment_method' => $this->payment_method],
+        ];
     }
 }

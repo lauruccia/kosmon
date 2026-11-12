@@ -57,6 +57,14 @@ class AuditLog extends Model
         static::creating(function (AuditLog $auditLog): void {
             $auditLog->uuid ??= (string) Str::uuid();
         });
+
+        // Ogni rifiuto di pagamento scritto in audit finisce anche nel
+        // registro dei pagamenti non riusciti (12/11/2026). Agganciato qui e
+        // non nei singoli punti che scrivono `transfer.rejected`, cosi' chi ne
+        // aggiunge uno nuovo e' coperto senza doversene ricordare.
+        static::created(function (AuditLog $auditLog): void {
+            \App\Services\FailedPaymentRecorder::fromAuditLog($auditLog);
+        });
     }
 
     public function actor(): BelongsTo

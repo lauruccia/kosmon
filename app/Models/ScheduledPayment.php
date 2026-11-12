@@ -58,6 +58,8 @@ use Illuminate\Support\Str;
  */
 class ScheduledPayment extends Model
 {
+    use \App\Models\Concerns\RecordsFailedPayment;
+
     protected $fillable = [
         'uuid',
         'from_account_id',
@@ -199,5 +201,30 @@ class ScheduledPayment extends Model
             'failed', 'cancelled' => 'pink',
             default => '',
         };
+    }
+
+    /**
+     * Un pagamento programmato (o la rata di un piano, che viaggia come
+     * programmato) arrivato alla sua data e non eseguito. L'annullamento NON
+     * si registra: e' una scelta di chi l'aveva programmato, non un pagamento
+     * andato male.
+     */
+    public function failedPaymentPayload(): ?array
+    {
+        if ($this->status !== 'failed') {
+            return null;
+        }
+
+        return [
+            'outcome'         => \App\Models\FailedPaymentAttempt::OUTCOME_FAILED,
+            'reason_code'     => 'rifiutato',
+            'reason'          => $this->failure_reason,
+            'channel'         => $this->isPlanInstallment() ? 'installment' : 'scheduled',
+            'amount'          => $this->amount,
+            'from_account_id' => $this->from_account_id,
+            'to_account_id'   => $this->to_account_id,
+            'user_id'         => $this->created_by,
+            'description'     => $this->description,
+        ];
     }
 }

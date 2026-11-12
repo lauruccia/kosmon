@@ -55,6 +55,8 @@ use Illuminate\Support\Str;
  */
 class PaymentRequest extends Model
 {
+    use \App\Models\Concerns\RecordsFailedPayment;
+
     protected $fillable = [
         'uuid',
         'token',
@@ -199,5 +201,34 @@ class PaymentRequest extends Model
         } while (static::query()->where('token', $token)->exists());
 
         return $token;
+    }
+
+    /**
+     * Una richiesta (QR, link, codice, NFC, sonora) scaduta senza essere
+     * saldata, o ritirata da chi l'aveva creata. `to_account_id` e' chi
+     * doveva incassare; il pagatore c'e' solo se la richiesta era nominativa.
+     */
+    public function failedPaymentPayload(): ?array
+    {
+        $outcome = match ($this->status) {
+            'expired'   => \App\Models\FailedPaymentAttempt::OUTCOME_EXPIRED,
+            'cancelled' => \App\Models\FailedPaymentAttempt::OUTCOME_CANCELLED,
+            default     => null,
+        };
+
+        if ($outcome === null) {
+            return null;
+        }
+
+        return [
+            'outcome'         => $outcome,
+            'reason_code'     => $outcome === \App\Models\FailedPaymentAttempt::OUTCOME_EXPIRED ? 'non_saldata' : 'annullata',
+            'channel'         => 'request_' . ($this->kind ?: 'qr_dynamic'),
+            'amount'          => $this->amount,
+            'from_account_id' => $this->from_account_id,
+            'to_account_id'   => $this->to_account_id,
+            'user_id'         => $this->created_by_user_id,
+            'description'     => $this->description,
+        ];
     }
 }

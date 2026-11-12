@@ -757,6 +757,54 @@ class PortalController extends Controller
 
 
     /**
+     * I pagamenti che NON sono andati a buon fine, visti dal conto corrente:
+     * quelli che avrebbe dovuto pagare (rifiutati per limite o saldo, falliti
+     * al checkout) e quelli che avrebbe dovuto incassare (richieste scadute o
+     * annullate). Stanno su una pagina a parte e non in mezzo ai movimenti
+     * perche' non hanno mosso un solo KY: mescolarli alla lista vera farebbe
+     * sembrare addebitato cio' che non lo e'.
+     */
+    public function failedMovements(Request $request): View|RedirectResponse
+    {
+        if ($redirect = $this->redirectBackofficeUser($request->user())) {
+            return $redirect;
+        }
+
+        [$currentAccount, $currentUser] = $this->resolveCurrentContext($request->user(), $this->requestedCompanyId($request));
+        abort_unless($currentUser->canOperateAccount($currentAccount), 403);
+
+        // Stesso perimetro della lista movimenti: il conto padre vede anche i
+        // tentativi dei propri sottoconti, il sottoconto solo i suoi.
+        $accountIds = $currentAccount->isSubAccount()
+            ? [$currentAccount->id]
+            : $currentAccount->childAccounts()->pluck('id')->prepend($currentAccount->id)->map(fn ($id) => (int) $id)->all();
+
+        $outcome   = trim((string) $request->query('outcome', ''));
+        $direction = trim((string) $request->query('direction', ''));
+
+        $attempts = \App\Models\FailedPaymentAttempt::query()
+            ->visibleToAccounts($accountIds)
+            ->with(['fromAccount.company', 'fromAccount.ownerUser', 'toAccount.company', 'toAccount.ownerUser'])
+            ->when(array_key_exists($outcome, \App\Models\FailedPaymentAttempt::OUTCOME_LABELS), fn ($q) => $q->where('outcome', $outcome))
+            ->when($direction === 'out', fn ($q) => $q->whereIn('from_account_id', $accountIds))
+            ->when($direction === 'in', fn ($q) => $q->whereIn('to_account_id', $accountIds))
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->paginate(25)
+            ->withQueryString();
+
+        return view('portal.movements-failed', [
+            'pageTitle'      => 'Pagamenti non riusciti',
+            'currentAccount' => $currentAccount,
+            'currentUser'    => $currentUser,
+            'attempts'       => $attempts,
+            'accountIds'     => $accountIds,
+            'filters'        => compact('outcome', 'direction'),
+            'activeNav'      => 'movimenti',
+        ]);
+    }
+
+    /**
      * Scarica i movimenti del conto corrente come file CSV.
      * Rispetta gli stessi filtri della pagina /movimenti.
      */

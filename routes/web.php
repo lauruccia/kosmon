@@ -668,6 +668,8 @@ Route::middleware(['auth', 'verified', 'twofactor', 'onboarding', 'agent.contrac
 
     Route::get('/movimenti', [PortalController::class, 'movements'])->name('portal.movements');
     Route::get('/movimenti/export-csv', [PortalController::class, 'exportMovementsCsv'])->name('portal.movements.export-csv');
+    // Prima di /movimenti/{transfer}, altrimenti «non-riusciti» verrebbe letto come un movimento.
+    Route::get('/movimenti/non-riusciti', [PortalController::class, 'failedMovements'])->name('portal.movements.failed');
     Route::get('/movimenti/{uuid}/ricevuta', [ReceiptController::class, 'download'])->name('portal.receipt.download');
     Route::get('/prima-nota/export', [PortalController::class, 'exportPrimaNota'])->name('portal.prima-nota.export');
     Route::get('/movimenti/{transfer}', [PortalController::class, 'transferDetail'])->name('portal.movements.show');
@@ -1173,6 +1175,7 @@ Route::middleware(['auth', 'verified', 'twofactor', 'onboarding', 'agent.contrac
     Route::post('/admin/integrita/fix/{accountId}', [\App\Http\Controllers\Admin\AdminIntegrityController::class, 'fixAccount'])->name('admin.integrity.fix-account')->middleware('backoffice');
 
     Route::get('/admin/report', [AdminController::class, 'report'])->name('admin.report')->middleware('backoffice');
+    Route::get('/admin/pagamenti-non-riusciti', [\App\Http\Controllers\Admin\FailedPaymentController::class, 'index'])->name('admin.failed-payments.index')->middleware('backoffice');
     Route::get('/admin/audit', [AuditController::class, 'auditLog'])->name('admin.audit')->middleware('backoffice');
     Route::get('/admin/audit/export-csv', [AuditController::class, 'exportAuditCsv'])->name('admin.audit.export-csv')->middleware('backoffice');
     Route::get('/admin/analytics', [AdminController::class, 'analytics'])->name('admin.analytics')->middleware('backoffice');

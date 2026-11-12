@@ -36,6 +36,8 @@ use Illuminate\Support\Str;
  */
 class MarketplaceOrderPayment extends Model
 {
+    use \App\Models\Concerns\RecordsFailedPayment;
+
     use HasFactory;
 
     public const STATUS_PENDING              = 'pending';   // creato, acquirente non ha ancora scelto un metodo
@@ -153,5 +155,27 @@ class MarketplaceOrderPayment extends Model
     public function isPaid(): bool
     {
         return $this->status === self::STATUS_PAID;
+    }
+
+    /** La quota in euro di un ordine shop (Stripe, PayPal, bonifico) non incassata. */
+    public function failedPaymentPayload(): ?array
+    {
+        if (! in_array($this->status, [self::STATUS_FAILED, self::STATUS_CANCELLED], true)) {
+            return null;
+        }
+
+        $order = $this->order_id ? \App\Models\Order::query()->find($this->order_id) : null;
+
+        return [
+            'outcome'         => $this->status === self::STATUS_CANCELLED ? \App\Models\FailedPaymentAttempt::OUTCOME_CANCELLED : \App\Models\FailedPaymentAttempt::OUTCOME_FAILED,
+            'reason_code'     => 'checkout_non_concluso',
+            'channel'         => 'eur_shop',
+            'currency'        => 'EUR',
+            'amount'          => $this->amount,
+            'from_account_id' => $order?->buyer_account_id,
+            'to_account_id'   => $order?->seller_account_id,
+            'description'     => $order ? 'Ordine shop n. ' . $order->id : 'Ordine shop',
+            'context'         => ['payment_method' => $this->provider],
+        ];
     }
 }

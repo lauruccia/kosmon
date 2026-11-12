@@ -69,6 +69,7 @@
                         <option value="booked" @selected(($statusFilter ?? '') === 'booked')>Contabilizzato</option>
                         <option value="pending" @selected(($statusFilter ?? '') === 'pending')>In elaborazione</option>
                         <option value="rejected" @selected(($statusFilter ?? '') === 'rejected')>Respinto</option>
+                        <option value="expired" @selected(($statusFilter ?? '') === 'expired')>Scaduto</option>
                     </select>
                 </div>
                 <div class="field">
