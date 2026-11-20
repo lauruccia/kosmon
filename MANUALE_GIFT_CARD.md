@@ -11,7 +11,8 @@ Le gift card sono buoni di terzi (Amazon, ecc.) forniti da **Shoppy Code** e riv
 | Regola | Valore |
 |---|---|
 | Venditore | **sempre Knm srl** (id azienda in `GIFTCARD_SELLER_COMPANY_ID`; in produzione = 1). I KY incassati vanno al suo conto |
-| Pagamento | **100% KY**, mai un mix con euro |
+| Pagamento | **% KY decisa dall'admin per ogni card** (25/50/75/100, default 100). Con meno di 100 la parte in euro si paga **solo con carta (Stripe)** sul conto di Knm srl, entro **60 minuti** |
+| Limite d'acquisto | deciso dall'admin per ogni card: N volte per conto, «in totale» / al mese / al semestre / all'anno (calendario solare), oppure nessun limite |
 | Prezzo | **1 KY = 1 € di valore nominale** (card da 50 € = 50 KY), anche se al circuito costa meno |
 | Dopo la consegna | **nessun annullo e nessun rimborso** automatico |
 | Cashback / punti MLM | **non** si applicano alle card |
@@ -154,7 +155,9 @@ Log in `storage/logs/giftcards-*.log`. Manualmente: `php artisan giftcards:sync`
 
 - Nello shop le card hanno il pulsante «Vedi la card»; **non** c'è «Aggiungi al carrello».
 - Scheda: pulsante **Acquista**; per le variabili un campo **Importo** (euro interi, entro min/max).
-- Si paga in cassa solo in KY. Valgono i **limiti normali del conto** (es. limite giornaliero in uscita, default 500 KY: una card da 500 € lo esaurisce) e il fido.
+- Card al 100% KY: si paga in cassa solo in KY. Card con quota in euro: in cassa si addebitano subito i KY, poi si apre il pagamento con carta; la card arriva appena Stripe conferma. Se la quota non arriva in 60 minuti l'ordine si annulla e i KY tornano al cliente.
+- Se la card ha un limite d'acquisto, la scheda dice «Acquistabile 1 volta al mese» e, raggiunto il limite, da quando si potrà riacquistare.
+- Valgono i **limiti normali del conto** (es. limite giornaliero in uscita, default 500 KY: una card da 500 € lo esaurisce) e il fido.
 - Codice, PIN, link d'uso, scadenza e condizioni: pagina dell'ordine (`Acquisti`) e email «La tua gift card è pronta».
 - Nessun annullo né rimborso dopo la consegna (scritto anche nell'email).
 

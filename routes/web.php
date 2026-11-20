@@ -1058,6 +1058,7 @@ Route::middleware(['auth', 'verified', 'twofactor', 'onboarding', 'agent.contrac
     Route::post('/admin/quote-codice-agente/{payment}/annulla', [AgentCodeFeeController::class, 'adminCancel'])->name('admin.agent-code-fees.cancel')->middleware('backoffice');
     Route::post('/admin/quote-codice-agente/{payment}/riprova-accredito', [AgentCodeFeeController::class, 'adminRetryCredit'])->name('admin.agent-code-fees.retry-credit')->middleware('backoffice');
     // Esonero e revoca: stanno sulla SCHEDA DELL'UTENTE, non su un elenco
+    Route::post('/admin/gift-card/prodotti/{product}/impostazioni', [\App\Http\Controllers\Admin\GiftCardAdminController::class, 'productSettings'])->name('admin.giftcards.product-settings')->middleware(['backoffice', 'throttle:30,1']);
     // filtrato. E' la stessa scelta fatta per la richiesta della quota
     // privati: un atto con un nome sopra, non un UPDATE di massa.
     Route::post('/admin/users/{user}/quota-codice-agente/esonera', [AgentCodeFeeController::class, 'adminWaive'])->name('admin.agent-code-fees.waive')->middleware('backoffice');

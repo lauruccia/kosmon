@@ -16,7 +16,7 @@ use Illuminate\Console\Command;
  * riga del fornitore (lo mostra il pannello admin) e avvisa gli admin se
  * scende sotto la soglia: senza euro presso il fornitore nessuna card si
  * vende, e meglio saperlo prima che un cliente trovi "non disponibile".
- * Si lancia ogni ora.
+ * Si lancia ogni 3 ore.
  */
 class GiftCardsCheckBalance extends Command
 {

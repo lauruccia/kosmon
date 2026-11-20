@@ -230,15 +230,19 @@ class OrderService
                 $unitEuro  = $variante ? $variante->quotaEuro() : $listing->effective_euro_amount;
 
                 // Card a importo variabile: il prezzo e' quello dell'importo
-                // scelto, sempre 100% KY. Vale solo per una riga che e'
-                // davvero una gift card.
+                // scelto. La divisione fra KY ed euro e' la percentuale della
+                // scheda (la decide l'admin per ogni card, come per qualunque
+                // prodotto): a 100 la quota in euro e' zero e tutto va in KY
+                // come sempre. Vale solo per una riga che e' davvero una gift
+                // card.
                 if ($prezzoGiftCardKy !== null) {
                     if (! $listing->isGiftCard()) {
                         throw new RuntimeException('Prezzo non valido per questo acquisto.');
                     }
 
-                    $unitPieno = $unitKy = $prezzoGiftCardKy;
-                    $unitEuro  = 0;
+                    $unitPieno = $prezzoGiftCardKy;
+                    $unitKy    = (int) round($prezzoGiftCardKy * (int) $listing->effective_ky_percentage / 100);
+                    $unitEuro  = $prezzoGiftCardKy - $unitKy;
                 }
 
                 // Difesa in profondita' (audit 26/08/2026, 1.5). La soglia sul

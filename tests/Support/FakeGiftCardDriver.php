@@ -68,8 +68,13 @@ class FakeGiftCardDriver implements GiftCardDriver
         return $this->env;
     }
 
+    /** Quante volte e' stato chiesto il saldo al fornitore. */
+    public int $balanceCalls = 0;
+
     public function balance(): ProviderBalance
     {
+        $this->balanceCalls++;
+
         return new ProviderBalance($this->balanceCents, 0, $this->balanceCents, $this->rewardCents);
     }
 

@@ -15,7 +15,7 @@
         'draft' => ['warn', 'Bozza'], 'published' => ['success', 'In vendita'], 'unavailable' => ['danger', 'Non più nel catalogo'],
     ];
     $pillOrdine = [
-        'pending' => ['warn', 'In attesa del fornitore'], 'reserved' => ['warn', 'Prenotata'], 'completed' => ['success', 'Consegnata'],
+        'awaiting_payment' => ['warn', 'In attesa del pagamento in euro'], 'pending' => ['warn', 'In attesa del fornitore'], 'reserved' => ['warn', 'Prenotata'], 'completed' => ['success', 'Consegnata'],
         'failed' => ['danger', 'Fallita, rimborso da fare'], 'refunded' => ['info', 'Rimborsata'],
     ];
 @endphp
@@ -32,8 +32,9 @@
         <div class="section-title" style="{{ $basso ? 'color:var(--danger);' : '' }}">€ {{ $eur($f['saldo']['cents']) }}</div>
         <div class="table-muted" style="font-size:12px;margin-top:4px;">
             euro disponibili presso il fornitore
-            @if(! $f['saldo']['live']) · <strong>ultimo saldo noto</strong>@endif
+            @if(! $f['saldo']['live']) · <strong>ultimo saldo noto</strong>@if(! empty($f['saldo']['checked_at'])) ({{ $f['saldo']['checked_at']->format('d/m H:i') }})@endif @endif
         </div>
+        <div style="margin-top:6px;"><a href="{{ request()->fullUrlWithQuery(['aggiorna' => 1]) }}" style="font-size:12px;">Aggiorna saldo ora</a></div>
         @if($f['saldo']['error'])
             <div style="font-size:12px;color:var(--danger);margin-top:6px;">{{ $f['saldo']['error'] }}</div>
         @endif
@@ -147,7 +148,7 @@
                         @endif
                     </td>
                     <td>
-                        @if(in_array($o->status, ['pending', 'reserved', 'failed'], true))
+                        @if(in_array($o->status, ['awaiting_payment', 'pending', 'reserved', 'failed'], true))
                         <form method="POST" action="{{ route('admin.giftcards.retry', $o) }}">
                             @csrf
                             <button type="submit" class="cta secondary" style="padding:6px 12px;">Riprova</button>
@@ -225,7 +226,7 @@
     <div class="table-scroll">
         <table class="admin-table">
             <thead>
-                <tr><th>Card</th><th>Tipo</th><th>Valore</th><th>Costo per noi</th><th>Margine</th><th>Prezzo in KY</th><th>Stato</th><th></th></tr>
+                <tr><th>Card</th><th>Tipo</th><th>Valore</th><th>Costo per noi</th><th>Margine</th><th>Prezzo in KY</th><th>% in KY / limite</th><th>Stato</th><th></th></tr>
             </thead>
             <tbody>
             @foreach($prodotti as $p)
@@ -258,6 +259,30 @@
                             da {{ ky_format(\App\Services\GiftCards\GiftCardPricing::kyPriceCents((int) $p->variable_min_cents)) }}
                         @else
                             {{ ky_format((int) $p->ky_price_cents) }}
+                        @endif
+                    </td>
+                    <td style="min-width:210px;">
+                        @if(in_array($p->status, ['draft', 'published'], true))
+                        <form method="POST" action="{{ route('admin.giftcards.product-settings', $p) }}" style="display:flex;flex-direction:column;gap:5px;font-size:12.5px;">
+                            @csrf
+                            <label>In KY:
+                                <select name="ky_percentage" style="padding:3px 6px;">
+                                    @foreach(\App\Models\Listing::KY_PERCENTAGES as $pc)
+                                        <option value="{{ $pc }}" @selected($p->kyPercentage() === $pc)>{{ $pc }}%{{ $pc < 100 ? ' + ' . (100 - $pc) . '% € (Stripe)' : '' }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <label>Limite:
+                                <input type="number" name="purchase_limit_count" min="1" max="999" value="{{ $p->purchase_limit_count }}" placeholder="∞" style="width:56px;padding:3px 6px;">
+                                <select name="purchase_limit_period" style="padding:3px 6px;">
+                                    <option value="">nessun limite</option>
+                                    @foreach(\App\Models\GiftCardProduct::PERIODS as $k => $nome)
+                                        <option value="{{ $k }}" @selected($p->purchase_limit_period === $k)>{{ $nome }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <button type="submit" class="cta secondary" style="padding:4px 10px;align-self:flex-start;">Salva</button>
+                        </form>
                         @endif
                     </td>
                     <td><span class="pill {{ $cls }}">{{ $lab }}</span></td>

@@ -104,7 +104,7 @@ class GiftCardAdminAndAlertsTest extends TestCase
         [$utente, $conto] = $this->makeBuyer(100000);
         $this->compra($conto, $utente, $scheda);
 
-        $r = $this->actingAs($this->admin)->get(route('admin.giftcards.index'));
+        $r = $this->actingAs($this->admin)->get(route('admin.giftcards.index', ['aggiorna' => 1]));
 
         $r->assertOk();
         $r->assertSee('1.234,56');             // saldo presso il fornitore

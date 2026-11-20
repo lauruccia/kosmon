@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\GiftCardOrder;
+use App\Models\MarketplaceOrderPayment;
 use App\Models\Order;
+use App\Services\GiftCards\GiftCardPurchaseService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
@@ -36,6 +38,17 @@ class GiftCardVoucherController extends Controller
             403
         );
 
+        // In attesa della quota in euro: se il tempo e' scaduto (o il pagamento e'
+        // arrivato senza che il cliente tornasse) lo si scopre adesso, senza
+        // aspettare il cron.
+        if ($gc->isAwaitingPayment()) {
+            $gc = app(GiftCardPurchaseService::class)->chiudiSeScaduto($gc)->load(['product', 'voucher']);
+        }
+
+        $pagamento = $gc->isAwaitingPayment()
+            ? MarketplaceOrderPayment::query()->where('order_id', $order->id)->first()
+            : null;
+
         $voucher = $gc->voucher;
 
         if ($voucher && $gc->status === GiftCardOrder::STATUS_COMPLETED) {
@@ -52,6 +65,7 @@ class GiftCardVoucherController extends Controller
             'order'          => $order,
             'gc'             => $gc,
             'voucher'        => $voucher,
+            'pagamento' => $pagamento,
             'activeNav'      => 'ordini',
         ]);
 

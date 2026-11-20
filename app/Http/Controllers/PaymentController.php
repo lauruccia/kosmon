@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\GiftCardOrder;
 use App\Models\MarketplaceOrderPayment;
+use App\Models\Order;
 use App\Models\PaymentGateway;
+use App\Services\GiftCards\GiftCardPurchaseService;
 use App\Services\PaymentGateways\PaymentGatewayManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,8 +26,44 @@ use Illuminate\View\View;
  */
 class PaymentController extends Controller
 {
-    public function __construct(private readonly PaymentGatewayManager $gateways)
+    public function __construct(
+        private readonly PaymentGatewayManager $gateways,
+        private readonly GiftCardPurchaseService $giftCards,
+    ) {
+    }
+
+    /** La gift card legata a questo pagamento (null per un ordine shop normale). */
+    private function giftCardOf(MarketplaceOrderPayment $payment): ?GiftCardOrder
     {
+        return $payment->order_id
+            ? GiftCardOrder::query()->where('order_id', $payment->order_id)->first()
+            : null;
+    }
+
+    /**
+     * Gift card scaduta o chiusa: non si paga piu'. Prima di rifiutare si
+     * ricontrolla, perche' il cliente potrebbe aver pagato e chiuso il browser.
+     * Ritorna il messaggio di rifiuto, o null se si puo' procedere.
+     */
+    private function giftCardNonPagabile(MarketplaceOrderPayment $payment): ?string
+    {
+        $gc = $this->giftCardOf($payment);
+
+        if (! $gc) {
+            return null;
+        }
+
+        if ($gc->isAwaitingPayment() && $gc->paymentIsDue()) {
+            $gc = $this->giftCards->chiudiSeScaduto($gc);
+        }
+
+        if ($gc->isAwaitingPayment()) {
+            return null;
+        }
+
+        return $gc->status === GiftCardOrder::STATUS_REFUNDED || $gc->status === GiftCardOrder::STATUS_FAILED
+            ? 'Il tempo per pagare questa gift card è scaduto: l\'ordine è stato annullato e i tuoi KY ti sono stati restituiti.'
+            : 'Questo ordine non è più in attesa di pagamento.';
     }
 
     /** Verifica che l'utente sia l'acquirente di questo pagamento. */
@@ -80,9 +119,29 @@ class PaymentController extends Controller
     {
         $this->authorizeViewer($request, $payment);
 
+        $giftCard = $this->giftCardOf($payment);
+
+        if ($giftCard) {
+            // Il pagamento puo' essere arrivato senza che il cliente tornasse da
+            // noi: si controlla (e, a tempo scaduto, si chiude) prima di mostrare.
+            $this->giftCards->chiudiSeScaduto($giftCard);
+            $payment->refresh();
+        }
+
         if ($payment->isPaid()) {
+            if ($giftCard) {
+                $this->giftCards->onQuotaPaid($payment);
+
+                return redirect()->route('portal.giftcards.voucher', $payment->order_id ? Order::find($payment->order_id) : 0);
+            }
+
             return redirect()->route('portal.shop.show', $payment->listing_id ?? 0)
                 ->with('portal_success', 'Questo ordine è già stato pagato.');
+        }
+
+        if ($giftCard && ($messaggio = $this->giftCardNonPagabile($payment))) {
+            return redirect()->route('portal.giftcards.voucher', Order::find($payment->order_id))
+                ->with('portal_error', $messaggio);
         }
 
         $payment->load(['listing', 'company', 'paymentGateway']);
@@ -92,6 +151,9 @@ class PaymentController extends Controller
             ->active()
             ->get()
             ->filter(fn (PaymentGateway $g) => $g->is_configured)
+            // Le gift card si pagano SOLO con Stripe: e' immediato, e la card si
+            // emette appena arriva il pagamento.
+            ->when($giftCard, fn ($c) => $c->filter(fn (PaymentGateway $g) => $g->provider === PaymentGateway::PROVIDER_STRIPE))
             ->keyBy('provider');
 
         return view('portal.shop-order-pay', [
@@ -101,6 +163,7 @@ class PaymentController extends Controller
             'providers'       => PaymentGateway::PROVIDERS,
             'activeNav'       => 'shop',
             'isSeller'        => $this->isSeller($request->user(), $payment),
+            'giftCard' => $giftCard,
         ]);
     }
 
@@ -133,6 +196,7 @@ class PaymentController extends Controller
     {
         $this->authorizeBuyer($request, $payment);
         abort_if($payment->isPaid(), 400, 'Ordine già pagato.');
+        abort_if($this->giftCardOf($payment) !== null, 400, 'Le gift card si pagano solo con carta.');
 
         $gateway = PaymentGateway::query()
             ->where('company_id', $payment->company_id)
@@ -179,6 +243,15 @@ class PaymentController extends Controller
         $this->authorizeBuyer($request, $payment);
         abort_if($payment->isPaid(), 400, 'Ordine già pagato.');
 
+        if ($this->giftCardOf($payment)) {
+            abort_unless($provider === PaymentGateway::PROVIDER_STRIPE, 400, 'Le gift card si pagano solo con carta.');
+
+            if ($messaggio = $this->giftCardNonPagabile($payment)) {
+                return redirect()->route('portal.giftcards.voucher', Order::find($payment->order_id))
+                    ->with('portal_error', $messaggio);
+            }
+        }
+
         $gateway = PaymentGateway::query()
             ->where('company_id', $payment->company_id)
             ->where('provider', $provider)
@@ -223,6 +296,13 @@ class PaymentController extends Controller
                 'error'      => $e->getMessage(),
             ]);
             $paid = false;
+        }
+
+        // Gift card pagata: ORA si compra la card dal fornitore e si va al voucher.
+        if ($paid && $this->giftCardOf($payment)) {
+            $this->giftCards->onQuotaPaid($payment->refresh());
+
+            return redirect()->route('portal.giftcards.voucher', Order::find($payment->order_id));
         }
 
         return redirect()->route('portal.shop.orders.pay', $payment)

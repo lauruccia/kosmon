@@ -14,7 +14,9 @@ use Throwable;
  *
  * Riprende gli acquisti di gift card rimasti a meta': il fornitore non aveva
  * risposto (pending), aveva prenotato senza consegnare (reserved), oppure il
- * rimborso non era riuscito (failed). Si lancia ogni pochi minuti.
+ * rimborso non era riuscito (failed), oppure la quota in euro non e' stata
+ * pagata in tempo (awaiting_payment: scaduta -> si annulla e si rendono i KY;
+ * pagata e mai tornata sul sito -> si consegna). Si lancia ogni pochi minuti.
  *
  * Lascia in pace gli acquisti piu' recenti di due minuti: sono del cliente che
  * e' ancora li' ad aspettare la risposta della pagina, e due mani sullo stesso
@@ -35,7 +37,7 @@ class GiftCardsReconcile extends Command
         $soglia = now()->subMinutes(max(0, (int) $this->option('minutes')));
 
         $aperti = GiftCardOrder::query()
-            ->whereIn('status', [GiftCardOrder::STATUS_PENDING, GiftCardOrder::STATUS_RESERVED, GiftCardOrder::STATUS_FAILED])
+            ->whereIn('status', [GiftCardOrder::STATUS_AWAITING_PAYMENT, GiftCardOrder::STATUS_PENDING, GiftCardOrder::STATUS_RESERVED, GiftCardOrder::STATUS_FAILED])
             ->where('created_at', '<=', $soglia)
             ->orderBy('id')
             ->limit(200)
@@ -61,6 +63,12 @@ class GiftCardsReconcile extends Command
             }
 
             $fermi++;
+
+            // Chi aspetta ancora la quota in euro dentro i suoi 60 minuti non e'
+            // fermo: sta solo aspettando il cliente.
+            if ($dopo->isAwaitingPayment() && ! $dopo->paymentIsDue()) {
+                continue;
+            }
 
             if ($dopo->created_at->lte(now()->subHour())) {
                 Log::critical('giftcard.order.stuck', [

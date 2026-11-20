@@ -36,12 +36,29 @@ class GiftCardProduct extends Model
     /** Sparito dal catalogo del fornitore: non si puo' piu' comprare. */
     public const STATUS_UNAVAILABLE = 'unavailable';
 
+    /** Limiti d'acquisto per cliente: il periodo segue il calendario solare. */
+    public const PERIOD_TOTAL = 'total';
+
+    public const PERIOD_MONTH = 'month';
+
+    public const PERIOD_SEMESTER = 'semester';
+
+    public const PERIOD_YEAR = 'year';
+
+    public const PERIODS = [
+        self::PERIOD_TOTAL => 'in totale (una volta sola, per sempre)',
+        self::PERIOD_MONTH => 'al mese',
+        self::PERIOD_SEMESTER => 'al semestre',
+        self::PERIOD_YEAR => 'all\'anno',
+    ];
+
     protected $fillable = [
         'uuid', 'provider_id', 'external_code', 'texts', 'country_language',
         'value_is_variable', 'face_value_cents', 'cost_cents',
         'variable_min_cents', 'variable_max_cents',
         'margin_type', 'reward_bp', 'discount_bp', 'vat_type', 'vat_rate_bp', 'barcode_type',
         'ky_price_cents', 'status', 'listing_id', 'raw', 'synced_at',
+        'ky_percentage', 'purchase_limit_count', 'purchase_limit_period',
     ];
 
     protected $casts = [
@@ -57,6 +74,8 @@ class GiftCardProduct extends Model
         'vat_rate_bp'        => 'integer',
         'ky_price_cents'     => 'integer',
         'synced_at'          => 'datetime',
+        'ky_percentage' => 'integer',
+        'purchase_limit_count' => 'integer',
     ];
 
     protected static function booted(): void
@@ -114,6 +133,27 @@ class GiftCardProduct extends Model
         }
 
         return null;
+    }
+
+    /**
+     * Quanta parte del prezzo si paga in KY (il resto in euro con carta).
+     * Legge con un ripiego su 100: finche' la colonna non c'e' (SQL non ancora
+     * eseguito) o ha un valore fuori dalla scala dello shop, la card si
+     * comporta come ha sempre fatto, tutta in KY.
+     */
+    public function kyPercentage(): int
+    {
+        $p = (int) ($this->attributes['ky_percentage'] ?? 100);
+
+        return in_array($p, Listing::KY_PERCENTAGES, true) ? $p : 100;
+    }
+
+    /** C'e' un limite d'acquisto valido su questa card? */
+    public function hasPurchaseLimit(): bool
+    {
+        $n = (int) ($this->attributes['purchase_limit_count'] ?? 0);
+
+        return $n > 0 && array_key_exists((string) ($this->attributes['purchase_limit_period'] ?? ''), self::PERIODS);
     }
 
     public function isPublished(): bool

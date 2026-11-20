@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\GiftCardProduct;
 use App\Models\Listing;
 use App\Models\ListingCategory;
+use App\Models\PaymentGateway;
 use App\Models\User;
 use App\Services\ImageResizer;
 use Illuminate\Support\Facades\DB;
@@ -78,8 +79,15 @@ class GiftCardPublisher
 
         $azienda = $this->venditore();
         $categoria = $this->categoria($categorySlug);
+        $pct = $product->kyPercentage();
 
-        return DB::transaction(function () use ($product, $admin, $azienda, $categoria, $prezzo) {
+        // Una card con quota in euro si vende solo se quella quota si puo'
+        // incassare: meglio dirlo qui, a chi pubblica, che al cliente in cassa.
+        if ($pct < 100) {
+            $this->assertQuotaIncassabile($azienda, $prezzo, $pct);
+        }
+
+        return DB::transaction(function () use ($product, $admin, $azienda, $categoria, $prezzo, $pct) {
             $descrizione = trim((string) $product->description()) !== ''
                 ? (string) $product->description()
                 : $product->name();
@@ -95,8 +103,8 @@ class GiftCardPublisher
                 'category'              => $categoria,
                 'subcategory'           => null,
                 'price_ky'              => $prezzo,
-                'ky_percentage'         => 100,
-                'desired_ky_percentage' => 100,
+                'ky_percentage'         => $pct,
+                'desired_ky_percentage' => $pct,
                 'stock_quantity'        => null,
                 'has_variants'          => false,
                 'status'                => 'active',
@@ -141,6 +149,33 @@ class GiftCardPublisher
 
             return $listing;
         });
+    }
+
+    /**
+     * Stripe attivo e configurato per l'azienda venditrice, e quota in euro
+     * non sotto il minimo accettato dal gateway.
+     *
+     * @throws RuntimeException
+     */
+    public function assertQuotaIncassabile(Company $azienda, int $prezzoKy, int $pct): void
+    {
+        $stripe = PaymentGateway::query()
+            ->where('company_id', $azienda->id)
+            ->where('provider', PaymentGateway::PROVIDER_STRIPE)
+            ->active()
+            ->get()
+            ->first(fn ($g) => $g->is_configured);
+
+        if (! $stripe) {
+            throw new RuntimeException('Per vendere una card con una parte in euro serve Stripe attivo e configurato sull\'azienda venditrice (/azienda/pagamenti).');
+        }
+
+        $quota = $prezzoKy - (int) round($prezzoKy * $pct / 100);
+        $minimo = (int) config('kmoney.shop.min_euro_quota', 50);
+
+        if ($quota > 0 && $minimo > 0 && $quota < $minimo) {
+            throw new RuntimeException('Con questa percentuale la quota in euro è troppo bassa per essere incassata con la carta (minimo '.number_format($minimo / 100, 2, ',', '.').' €).');
+        }
     }
 
     /** Toglie la card dalla vetrina: la scheda resta (sospesa), il prodotto torna bozza. */

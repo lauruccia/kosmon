@@ -181,8 +181,9 @@ Schedule::command('incassi:scadi-richieste --giorni=15')
 // ancora pronto, rimborso da completare) — ogni 5 minuti.
 Schedule::command('giftcards:reconcile')->everyFiveMinutes()->withoutOverlapping(10)->appendOutputTo(storage_path('logs/giftcards-reconcile.log'));
 
-// Gift card: saldo in euro presso il fornitore, ogni ora (avvisa gli admin se e' basso).
-Schedule::command('giftcards:check-balance')->hourly()->withoutOverlapping(10)->appendOutputTo(storage_path('logs/giftcards-balance.log'));
+// Gift card: saldo in euro presso il fornitore, ogni 3 ore (avvisa gli admin se e' basso).
+// Poche chiamate di proposito: Shoppy Code ha chiesto di ridurle al minimo.
+Schedule::command('giftcards:check-balance')->cron('0 */3 * * *')->withoutOverlapping(10)->appendOutputTo(storage_path('logs/giftcards-balance.log'));
 
 // Gift card: riallinea il catalogo del fornitore ogni notte (le card nuove entrano
 // in bozza, i prezzi si aggiornano, quelle sparite si sospendono).

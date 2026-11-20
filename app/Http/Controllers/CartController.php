@@ -8,9 +8,12 @@ use App\Models\CartItem;
 use App\Models\Listing;
 use App\Models\Order;
 use App\Models\ShippingAddress;
+use App\Models\GiftCardOrder;
+use App\Models\MarketplaceOrderPayment;
 use App\Notifications\NewMarketplaceOrderNotification;
 use App\Notifications\OrderPlacedNotification;
 use App\Services\CartService;
+use App\Services\GiftCards\GiftCardPurchaseService;
 use App\Services\OrderService;
 use App\Services\ShippingAddressBook;
 use Illuminate\Http\JsonResponse;
@@ -421,6 +424,18 @@ class CartController extends Controller
             $schedaPerIlConto->setRelation('activeOffer', null);
         }
 
+        // Card: limite d'acquisto e quota in euro incassabile si dicono QUI, prima
+        // di mostrare un totale, cosi' nessuno arriva a pagare per sentirsi
+        // dire di no. (La difesa vera sta dentro buy(), sotto lock.)
+        $quotaGc = null;
+        if ($listing->isGiftCard()) {
+            try {
+                $quotaGc = app(GiftCardPurchaseService::class)->preflight($account, $listing, $importoGc);
+            } catch (\RuntimeException $e) {
+                return redirect()->route('portal.shop.show', $listing)->withInput()->with('portal_error', $e->getMessage());
+            }
+        }
+
         $parametri = array_filter([
             'variant_id' => $variante?->id,
             'quantity'   => $quantita,
@@ -456,6 +471,7 @@ class CartController extends Controller
             'indirizzi'         => $this->rubrica->elenco($account),
             'tettoIndirizzi'    => ShippingAddress::MAX_PER_ACCOUNT,
             'activeNav'         => 'shop',
+            'quotaGiftCard' => $quotaGc,
             'formAction'        => route('portal.shop.buy', $listing),
             'urlIndietro'       => route('portal.shop.show', $listing),
             'etichettaIndietro' => 'Torna al prodotto',
@@ -562,6 +578,9 @@ class CartController extends Controller
         $ordine = Order::query()->find($gc->order_id);
 
         return match ($gc->status) {
+            // Quota in euro da pagare con carta: la card si emette appena
+            // Stripe conferma. KY gia' addebitati, 60 minuti per completare.
+            GiftCardOrder::STATUS_AWAITING_PAYMENT => $this->vaiAlPagamentoQuota($gc),
             \App\Models\GiftCardOrder::STATUS_COMPLETED => redirect()
                 ->route('portal.giftcards.voucher', $ordine)
                 ->with('portal_success', 'Card acquistata: ' . ky_format((int) $gc->ky_charged_cents) . ' KY pagati. Il tuo codice è qui sotto.'),
@@ -575,6 +594,19 @@ class CartController extends Controller
                 ->route('portal.giftcards.voucher', $ordine)
                 ->with('portal_success', 'Pagamento ricevuto: stiamo preparando la tua card. Il codice comparirà in questa pagina entro pochi minuti.'),
         };
+    }
+
+    private function vaiAlPagamentoQuota(GiftCardOrder $gc): RedirectResponse
+    {
+        $pagamento = MarketplaceOrderPayment::query()->where('order_id', $gc->order_id)->first();
+
+        if (! $pagamento) {
+            return redirect()->route('portal.giftcards.voucher', Order::query()->find($gc->order_id));
+        }
+
+        return redirect()
+            ->route('portal.shop.orders.pay', $pagamento)
+            ->with('portal_success', ky_format((int) $gc->ky_charged_cents).' KY pagati. Completa ora il pagamento della parte in euro: la card sarà emessa subito dopo.');
     }
 
     /**

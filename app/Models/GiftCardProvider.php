@@ -54,6 +54,24 @@ class GiftCardProvider extends Model
         ])->save();
     }
 
+    /**
+     * L'ultimo saldo in euro noto, ma solo se e' abbastanza recente. Serve a
+     * non chiamare `GET /balance` del fornitore a ogni acquisto e a ogni
+     * apertura del pannello (richiesta di Shoppy Code: chiamate al minimo).
+     * Se e' troppo vecchio o non c'e' mai stato, torna null e chi chiama
+     * legge dal vivo.
+     */
+    public function freshBalanceCents(int $maxAgeMinutes = 200): ?int
+    {
+        if ($this->last_balance_cents === null || ! $this->last_balance_checked_at) {
+            return null;
+        }
+
+        return $this->last_balance_checked_at->gte(now()->subMinutes($maxAgeMinutes))
+            ? (int) $this->last_balance_cents
+            : null;
+    }
+
     public function products(): HasMany
     {
         return $this->hasMany(GiftCardProduct::class, 'provider_id');

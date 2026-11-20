@@ -14,6 +14,12 @@ Formato voce:
 
 ---
 
+## 2026-11-20 — Gift card pagabili in parte in euro (Stripe) + limiti d'acquisto
+- Cosa: l'admin sceglie per ogni card la % pagata in KY (25/50/75/100) e un limite d'acquisto per conto (N volte, in totale/mese/semestre/anno solare). Con % < 100 l'acquisto addebita i KY e resta `awaiting_payment` finché Stripe non conferma la quota in euro (60 minuti); solo allora si compra dal fornitore. Scaduto il tempo: Stripe viene interrogato (mai annullare al buio), poi ordine annullato e KY restituiti. Solo Stripe per la quota in euro. Con 100% KY e nessun limite il comportamento è identico a prima.
+- File toccati: `GiftCardPurchaseService`, `GiftCardPurchaseLimits` (nuovo), `GiftCardPublisher`, `OrderService::place()`, `StripeCheckoutDriver` (expires_at, inspect, closeSession), `MarketplaceOrderPayment::isForGiftCard`, `PaymentController`, `CartController`, `GiftCardVoucherController`, `GiftCardAdminController` (+ rotta `admin.giftcards.product-settings`), `GiftCardsReconcile`, modelli `GiftCardProduct`/`GiftCardOrder`, viste (scheda prodotto, cassa, voucher, admin catalogo e acquisto), test `GiftCardMixedPaymentTest` (17) e `GiftCardPurchaseLimitsTest` (12).
+- Perché: richiesta di Laura — card acquistabili in % KMoney e con limiti di acquisto.
+- DB: migration `2026_11_20_100000_add_mixed_payment_and_limits_to_gift_cards.php` + SQL `migrazione_prod_2026-11-20_gift_card_pagamento_misto.sql` (solo colonne nuove con default neutri).
+
 ## 2026-11-12 — Alert «Conto al limite del fido» allineato al massimale
 - Cosa: in `/admin/circuito` l'alert usava solo il fido del conto (`credit_limits`) e ignorava il massimale dell'intestatario: un conto con fido 50 e massimale 3.000, a -1.372, compariva fra gli alert HIGH con «fido 50,00 KY». Ora usa `Account::massimale()`, lo stesso numero di bacheca e motore; entrano nel controllo anche i conti senza fido registrato ma con massimale sull'utente.
 - File toccati: `AdminController::circuito()`, `tests/Feature/AdminCircuitoFidoAlertTest.php`.

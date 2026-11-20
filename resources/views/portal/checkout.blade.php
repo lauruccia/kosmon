@@ -239,6 +239,13 @@
             </div>
             @endif
 
+            @if(! empty($quotaGiftCard) && $totaleEuro > 0)
+            <p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 12px;">
+                Addebitiamo subito i KY. Poi hai <strong>60 minuti</strong> per pagare la parte in euro con carta:
+                la card ti arriva appena il pagamento è confermato. Se non paghi in tempo, l'ordine si annulla e i KY tornano sul tuo conto.
+            </p>
+            @endif
+
             @php $spedizioniKy = (int) $gruppi->sum('spedizione_ky'); @endphp
             @if($spedizioniKy > 0)
             <div class="metric">
@@ -254,7 +261,7 @@
 
             <div class="quick-actions" style="margin-top:20px;">
                 <button type="submit" class="cta" id="bottone-paga" style="width:100%;text-align:center;">
-                    Paga {{ ky_format($totaleKy) }} KY{{ $totaleEuro > 0 ? ' + quota EUR' : '' }}
+                    Paga {{ ky_format($totaleKy) }} KY{{ $totaleEuro > 0 ? (! empty($quotaGiftCard) ? ' + € ' . number_format($totaleEuro / 100, 2, ',', '.') . ' con carta' : ' + quota EUR') : '' }}
                 </button>
             </div>
         </section>

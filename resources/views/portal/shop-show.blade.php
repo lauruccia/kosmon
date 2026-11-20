@@ -291,6 +291,11 @@
         $gcMaxEuro    = $eGiftCardVar ? intdiv((int) $gcProdotto->variable_max_cents, 100) : null;
         $gcUnoAUno    = (string) config('giftcards.pricing.ky_per_eur') === '1.000'
             && (string) config('giftcards.pricing.margin_percent') === '0.00';
+        // Pagamento misto e limite d'acquisto, decisi dall'admin per ogni card.
+        $gcPctKy      = $eGiftCard ? $gcProdotto?->kyPercentage() : 100;
+        $gcLimite     = $eGiftCard && $gcProdotto
+            ? app(\App\Services\GiftCards\GiftCardPurchaseLimits::class)->summary($currentAccount ?? null, $gcProdotto)
+            : null;
     @endphp
     <div class="stack" style="position:sticky;top:20px;">
         <section class="card account-hero card-pad">
@@ -459,6 +464,25 @@
                          variabile il cliente scrive quanto vuole caricare: il
                          server ricontrolla minimo, massimo e passo, e la cassa
                          mostra il totale in KY prima di addebitare. --}}
+                    @if($gcPctKy < 100)
+                    <p style="font-size:12.5px;color:var(--ink-soft);background:var(--surface-2, #f6f7f9);border-radius:8px;padding:10px 14px;margin:0 0 12px;">
+                        Si paga <strong>{{ $gcPctKy }}% in KY</strong> e <strong>{{ 100 - $gcPctKy }}% in euro con carta</strong>.
+                        Prima addebitiamo i KY, poi hai 60 minuti per pagare la parte in euro: la card arriva subito dopo.
+                    </p>
+                    @endif
+                    @if($gcLimite)
+                    <p style="font-size:12.5px;color:{{ $gcLimite['reached'] ? 'var(--danger)' : 'var(--ink-soft)' }};margin:0 0 12px;">
+                        Acquistabile {{ $gcLimite['label'] }}.
+                        @if($gcLimite['reached'])
+                            Hai raggiunto il limite.
+                            @if($gcLimite['resets_at'])
+                                Potrai riacquistarla dal {{ $gcLimite['resets_at']->locale('it')->translatedFormat('j F Y') }}.
+                            @endif
+                        @elseif($gcLimite['used'] > 0)
+                            Finora: {{ $gcLimite['used'] }} su {{ $gcLimite['max'] }}.
+                        @endif
+                    </p>
+                    @endif
                     <form method="POST" action="{{ route('portal.shop.buy.form', $listing) }}" id="{{ $formAcquistoId }}">
                         @csrf
                         <input type="hidden" name="quantity" value="1">
@@ -471,7 +495,7 @@
                         </div>
                         <p style="font-size:12px;color:var(--ink-muted);margin:6px 0 12px;">
                             Da {{ $gcMinEuro }} a {{ $gcMaxEuro }} euro, in euro interi.
-                            @if($gcUnoAUno)
+                            @if($gcUnoAUno && $gcPctKy >= 100)
                                 Paghi tanti KY quanti euro scegli (1 KY = 1 €).
                             @else
                                 Il totale in KY lo vedi nel passaggio successivo.

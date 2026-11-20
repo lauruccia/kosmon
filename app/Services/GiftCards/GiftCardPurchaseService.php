@@ -7,11 +7,16 @@ use App\Models\AuditLog;
 use App\Models\Company;
 use App\Models\GiftCardOrder;
 use App\Models\GiftCardProduct;
+use App\Models\GiftCardProvider;
 use App\Models\GiftCardVoucher;
 use App\Models\Listing;
+use App\Models\MarketplaceOrderPayment;
 use App\Models\Order;
+use App\Models\PaymentGateway;
 use App\Models\User;
 use App\Services\OrderService;
+use App\Services\PaymentGateways\StripeCheckoutDriver;
+use Illuminate\Http\Request;
 use Illuminate\Database\UniqueConstraintViolationException;
 use App\Notifications\GiftCardDeliveredNotification;
 use App\Notifications\GiftCardSoldNotification;
@@ -49,9 +54,20 @@ use Throwable;
  *
  * Dopo l'emissione del voucher non si annulla niente (decisione di Laura): il
  * codice e' un bene consegnato e non si puo' ritirare.
+ *
+ * CARD PAGATE IN PARTE IN EURO (20/11/2026). L'admin decide per ogni card la
+ * percentuale pagata in KY (25/50/75/100). Con meno di 100 la card ha una quota
+ * in euro, incassata con Stripe sul conto di Knm srl. La regola che tiene in
+ * piedi tutto: il fornitore si chiama SOLO a quota in euro incassata. Prima la
+ * card sta in `awaiting_payment` (KY gia' incassati, fornitore mai chiamato);
+ * se la quota non arriva entro 60 minuti l'ordine si annulla e i KY tornano.
+ * Con 100% KY niente di tutto questo esiste: la strada e' quella di sempre.
  */
 class GiftCardPurchaseService
 {
+    /** Quanto tempo ha il cliente per pagare la quota in euro. */
+    public const PAYMENT_WINDOW_MINUTES = 60;
+
     public function __construct(
         private readonly OrderService $orders,
         private readonly GiftCardDrivers $drivers,
@@ -80,13 +96,23 @@ class GiftCardPurchaseService
             return $this->dellUtente($esistente, $user);
         }
 
-        ['product' => $product, 'amount' => $amount, 'ky' => $kyPrice] = $this->quote($listing, $amountCents);
+        // Tutto quello che si puo' controllare PRIMA di muovere i KY: card in
+        // vendita, limite d'acquisto, quota in euro incassabile. Un rifiuto qui
+        // non costa niente a nessuno.
+        [
+            'product' => $product,
+            'amount' => $amount,
+            'ky' => $kyPrice,
+            'ky_part' => $kyAtteso,
+            'eur_part' => $eurAtteso,
+        ] = $this->preflight($buyerAccount, $listing, $amountCents);
+
         $driver = $this->drivers->driver($product->provider->key);
 
         $this->assertFornitoreRaggiungibile($driver, $product, $amount);
 
         try {
-            $gc = DB::transaction(function () use ($buyerAccount, $user, $listing, $product, $amount, $kyPrice, $key, $ip) {
+            $gc = DB::transaction(function () use ($buyerAccount, $user, $listing, $product, $amount, $kyPrice, $kyAtteso, $eurAtteso, $key, $ip) {
                 $ordine = $this->orders->place(
                     buyerAccount: $buyerAccount,
                     user: $user,
@@ -98,22 +124,36 @@ class GiftCardPurchaseService
                     prezzoGiftCardKy: $product->value_is_variable ? $kyPrice : null,
                 );
 
-                if ((int) $ordine->total_eur !== 0 || (int) $ordine->total_ky !== $kyPrice) {
-                    // Non deve succedere (100% KY, prezzo verificato qui sopra):
-                    // se succede, meglio fermare tutto che incassare una cifra
-                    // diversa dal prezzo della card. Il lancio annulla il pagamento.
+                if ((int) $ordine->total_ky !== $kyAtteso || (int) $ordine->total_eur !== $eurAtteso) {
+                    // Non deve succedere (prezzo e percentuale verificati qui
+                    // sopra): se succede, meglio fermare tutto che incassare una
+                    // cifra diversa dal prezzo della card. Il lancio annulla il
+                    // pagamento.
                     throw new RuntimeException('Il prezzo di questa card è in aggiornamento: riprova fra poco.');
                 }
+
+                // Il controllo vero sul limite d'acquisto: OrderService::place()
+                // ha bloccato la scheda, quindi due acquisti simultanei della
+                // stessa card si mettono in fila e il secondo vede il primo.
+                // Un rifiuto qui annulla anche il pagamento appena fatto.
+                $this->limits()->assertCanBuy($buyerAccount, $product);
+
+                $inAttesa = $eurAtteso > 0;
 
                 return GiftCardOrder::create([
                     'provider_id'      => $product->provider_id,
                     'product_id'       => $product->id,
                     'order_id'         => $ordine->id,
                     'idempotency_key'  => $key,
-                    'status'           => GiftCardOrder::STATUS_PENDING,
+                    'status'           => $inAttesa ? GiftCardOrder::STATUS_AWAITING_PAYMENT : GiftCardOrder::STATUS_PENDING,
                     'amount_cents'     => $amount,
                     'ky_charged_cents' => (int) $ordine->total_ky,
-                ]);
+                ] + ($inAttesa ? [
+                    // Le colonne nuove si scrivono SOLO quando servono: un
+                    // acquisto tutto in KY non le tocca.
+                    'eur_charged_cents'  => (int) $ordine->total_eur,
+                    'payment_expires_at' => now()->addMinutes(self::PAYMENT_WINDOW_MINUTES),
+                ] : []));
             });
         } catch (UniqueConstraintViolationException) {
             // Due invii simultanei con la stessa chiave: il secondo ha perso la
@@ -123,7 +163,251 @@ class GiftCardPurchaseService
             return $this->dellUtente($gc, $user);
         }
 
+        // Quota in euro da incassare: il fornitore NON si chiama adesso. Lo
+        // chiamera' onQuotaPaid() quando Stripe conferma il pagamento.
+        if ($gc->isAwaitingPayment()) {
+            return $gc;
+        }
+
         return $this->fulfil($gc);
+    }
+
+    // ── Quota in euro: preflight, incasso, scadenza ──────────────────────
+
+    /**
+     * Cosa si compra, a che prezzo e come si divide fra KY ed euro, dopo aver
+     * controllato che si possa davvero comprare: limite d'acquisto e quota in
+     * euro incassabile. Non muove niente. Lo usano la cassa (per dirlo prima
+     * di mostrare il totale) e buy().
+     *
+     * @return array{product: GiftCardProduct, amount: int, ky: int, ky_part: int, eur_part: int}
+     *
+     * @throws RuntimeException con un messaggio gia' pronto per il cliente
+     */
+    public function preflight(Account $account, Listing $listing, ?int $amountCents = null): array
+    {
+        $q = $this->quote($listing, $amountCents);
+
+        // Un acquisto dello stesso cliente rimasto ad aspettare la quota in
+        // euro oltre il tempo concesso non deve occupare un posto nel limite:
+        // lo si chiude adesso, senza aspettare il cron.
+        $this->scadiDelCliente($account, $q['product']);
+
+        $this->limits()->assertCanBuy($account, $q['product']);
+
+        [$kyPart, $eurPart] = $this->split($listing, $q['ky']);
+
+        $this->assertQuotaInEuroIncassabile($listing, $eurPart);
+
+        return $q + ['ky_part' => $kyPart, 'eur_part' => $eurPart];
+    }
+
+    /**
+     * Come si divide un prezzo in KY fra KY ed euro: la stessa regola dello
+     * shop (`Listing::effective_ky_amount`), arrotondata allo stesso modo.
+     * Con 100% la quota in euro e' zero e tutto torna come prima.
+     *
+     * @return array{0: int, 1: int} [quota KY, quota euro] in centesimi
+     */
+    public function split(Listing $listing, int $kyPrice): array
+    {
+        $pct = (int) $listing->effective_ky_percentage;
+        $ky = (int) round($kyPrice * $pct / 100);
+
+        return [$ky, $kyPrice - $ky];
+    }
+
+    /**
+     * La quota in euro delle card si incassa SOLO con Stripe (decisione di
+     * Laura, 20/11/2026): e' istantaneo e la card si emette appena arriva.
+     * Il bonifico richiede una conferma a mano e PayPal qui non e' previsto.
+     * Se Knm non ha Stripe attivo si rifiuta PRIMA di muovere i KY.
+     *
+     * @throws RuntimeException
+     */
+    public function assertQuotaInEuroIncassabile(Listing $listing, int $eur): void
+    {
+        if ($eur <= 0) {
+            return;
+        }
+
+        $nonDisponibile = 'Il pagamento in euro di questa card non è al momento disponibile: riprova più tardi.';
+
+        $stripe = PaymentGateway::query()
+            ->where('company_id', $listing->company_id)
+            ->where('provider', PaymentGateway::PROVIDER_STRIPE)
+            ->active()
+            ->get()
+            ->first(fn (PaymentGateway $g) => $g->is_configured);
+
+        if (! $stripe) {
+            Log::critical('giftcard.stripe.missing', ['company_id' => $listing->company_id]);
+
+            $this->alerts->raise(
+                'stripe_missing',
+                'le gift card in euro non si possono vendere',
+                [
+                    'Un cliente ha provato a comprare una gift card con una quota in euro, ma il venditore delle card non ha Stripe attivo e configurato.',
+                    'Attivalo da /azienda/pagamenti (o dal pannello dell\'azienda): finché manca, quelle card risultano "non disponibili".',
+                ],
+            );
+
+            throw new RuntimeException($nonDisponibile);
+        }
+
+        $minimo = (int) config('kmoney.shop.min_euro_quota', 50);
+
+        if ($minimo > 0 && $eur < $minimo) {
+            throw new RuntimeException(
+                'La quota in euro di questa card ('.number_format($eur / 100, 2, ',', '.').' €) è troppo bassa per essere incassata con la carta: '
+                .'il minimo è '.number_format($minimo / 100, 2, ',', '.').' €. Scegli un importo più alto.'
+            );
+        }
+    }
+
+    /**
+     * La quota in euro risulta incassata: ora, e solo ora, si compra la card.
+     * Si puo' chiamare quante volte si vuole (ritorno del cliente, cron,
+     * pulsante admin): il passaggio awaiting_payment -> pending e' atomico,
+     * quindi vince un chiamante solo e il fornitore non viene chiamato due
+     * volte (e comunque ha la sua chiave di idempotenza).
+     */
+    public function onQuotaPaid(MarketplaceOrderPayment $payment): ?GiftCardOrder
+    {
+        $gc = GiftCardOrder::query()->where('order_id', $payment->order_id)->first();
+
+        if (! $gc || $payment->status !== MarketplaceOrderPayment::STATUS_PAID) {
+            return $gc;
+        }
+
+        // Pagata dopo che l'ordine era gia' stato chiuso: gli euro sono arrivati
+        // ma la card non c'e'. Non si inventa niente, si avvisa chi deve rimborsare.
+        if (in_array($gc->status, [GiftCardOrder::STATUS_FAILED, GiftCardOrder::STATUS_REFUNDED], true)) {
+            $this->avvisaRimborsoEuro($gc, true);
+
+            return $gc;
+        }
+
+        $passato = GiftCardOrder::query()
+            ->whereKey($gc->id)
+            ->where('status', GiftCardOrder::STATUS_AWAITING_PAYMENT)
+            ->update(['status' => GiftCardOrder::STATUS_PENDING, 'last_error' => null]);
+
+        if ($passato === 0) {
+            return $gc->refresh();
+        }
+
+        AuditLog::create([
+            'actor_user_id' => null,
+            'event' => 'giftcard.quota_paid',
+            'auditable_type' => GiftCardOrder::class,
+            'auditable_id' => $gc->id,
+            'context' => ['order_id' => $gc->order_id, 'eur' => $gc->eur_charged_cents, 'ky' => $gc->ky_charged_cents],
+        ]);
+
+        return $this->fulfil($gc->refresh());
+    }
+
+    /**
+     * Un acquisto che aspetta la quota in euro: se e' arrivata si consegna, se
+     * il tempo e' scaduto si annulla e si restituiscono i KY, altrimenti si
+     * aspetta. Mai un annullamento al buio: prima si chiede a Stripe, perche'
+     * il cliente puo' aver pagato e chiuso il browser prima di tornare da noi.
+     */
+    private function controllaPagamento(GiftCardOrder $gc): GiftCardOrder
+    {
+        $payment = MarketplaceOrderPayment::query()->with('paymentGateway')->where('order_id', $gc->order_id)->first();
+
+        if (! $payment) {
+            Log::critical('giftcard.awaiting.no_payment', ['gift_card_order' => $gc->uuid]);
+
+            return $gc;
+        }
+
+        if ($payment->isPaid()) {
+            return $this->onQuotaPaid($payment) ?? $gc;
+        }
+
+        // Annullato a mano da un admin o dal venditore mentre aspettava: i KY
+        // sono gia' tornati, qui si chiude solo la scheda della card.
+        $ordine = Order::query()->find($gc->order_id);
+        if ($ordine && $ordine->status === Order::STATUS_CANCELLED) {
+            $gc->forceFill([
+                'status' => GiftCardOrder::STATUS_REFUNDED,
+                'refunded_at' => now(),
+                'refund_transfer_id' => $ordine->refund_transfer_id,
+                'last_error' => 'Ordine annullato prima del pagamento in euro.',
+            ])->save();
+
+            return $gc;
+        }
+
+        if (! $gc->paymentIsDue()) {
+            return $gc;
+        }
+
+        if ($payment->provider === PaymentGateway::PROVIDER_STRIPE && $payment->provider_reference && $payment->paymentGateway) {
+            $stripe = app(StripeCheckoutDriver::class);
+            $stato = $stripe->inspect($payment->paymentGateway, $payment);
+
+            // Il tempo e' scaduto ma la sessione e' ancora aperta: la si chiude
+            // noi, cosi' nessuno puo' piu' pagarla dopo l'annullamento.
+            if ($stato === 'open') {
+                $stato = $stripe->closeSession($payment->paymentGateway, $payment);
+            }
+
+            if ($stato === 'paid') {
+                // Pagato e mai tornato sul sito: si registra adesso.
+                $stripe->verify($payment->paymentGateway, $payment, Request::create('/'));
+
+                return $this->onQuotaPaid($payment->refresh()) ?? $gc;
+            }
+
+            // Stripe non risponde o la sessione non e' (ancora) scaduta: si
+            // riprova al prossimo giro, MAI si annulla senza saperlo.
+            if ($stato !== 'expired') {
+                return $gc;
+            }
+        }
+
+        return $this->fallisci(
+            $gc,
+            'Il pagamento in euro non è arrivato entro '.self::PAYMENT_WINDOW_MINUTES.' minuti: ordine annullato e KY restituiti.',
+            null
+        );
+    }
+
+    /** Chiude gli acquisti scaduti di QUESTO cliente (per questa card), senza aspettare il cron. */
+    public function scadiDelCliente(Account $account, ?GiftCardProduct $product = null): void
+    {
+        $scaduti = GiftCardOrder::query()
+            ->where('status', GiftCardOrder::STATUS_AWAITING_PAYMENT)
+            ->where('payment_expires_at', '<=', now())
+            ->when($product, fn ($q) => $q->where('product_id', $product->id))
+            ->whereHas('order', fn ($q) => $q->where('buyer_account_id', $account->id))
+            ->limit(10)
+            ->get();
+
+        foreach ($scaduti as $gc) {
+            $this->chiudiSeScaduto($gc);
+        }
+    }
+
+    /** Come reconcile(), ma pensato per chi lo chiama da una pagina: non lancia mai. */
+    public function chiudiSeScaduto(GiftCardOrder $gc): GiftCardOrder
+    {
+        try {
+            return $this->reconcile($gc);
+        } catch (Throwable $e) {
+            Log::error('giftcard.awaiting.check_failed', ['gift_card_order' => $gc->uuid, 'error' => $e->getMessage()]);
+
+            return $gc;
+        }
+    }
+
+    private function limits(): GiftCardPurchaseLimits
+    {
+        return app(GiftCardPurchaseLimits::class);
     }
 
     /**
@@ -168,6 +452,7 @@ class GiftCardPurchaseService
         $gc->refresh();
 
         return match ($gc->status) {
+            GiftCardOrder::STATUS_AWAITING_PAYMENT => $this->controllaPagamento($gc),
             GiftCardOrder::STATUS_PENDING  => $this->fulfil($gc),
             GiftCardOrder::STATUS_RESERVED => $this->controllaPrenotazione($gc),
             GiftCardOrder::STATUS_FAILED   => $this->rimborsa($gc, (string) ($gc->last_error ?: 'Acquisto non riuscito')),
@@ -314,6 +599,15 @@ class GiftCardPurchaseService
                     'expires_on' => $po->expiresOn,
                 ],
             );
+
+            // Il saldo memorizzato scende del costo della card appena comprata:
+            // resta credibile fra un controllo programmato e l'altro.
+            if ((int) $po->costCents > 0) {
+                GiftCardProvider::query()
+                    ->whereKey($gc->provider_id)
+                    ->where('last_balance_cents', '>=', (int) $po->costCents)
+                    ->decrement('last_balance_cents', (int) $po->costCents);
+            }
 
             $gc->forceFill([
                 'status'                => GiftCardOrder::STATUS_COMPLETED,
@@ -474,6 +768,8 @@ class GiftCardPurchaseService
             'refund_transfer_id' => $rimborsato->refund_transfer_id,
         ])->save();
 
+        $this->avvisaRimborsoEuro($gc);
+
         AuditLog::create([
             'actor_user_id'  => $attore->id,
             'event'          => 'giftcard.order_refunded',
@@ -496,6 +792,38 @@ class GiftCardPurchaseService
                 'Acquisto: ' . $gc->uuid . ' (ordine shop n. ' . $gc->order_id . ').',
                 'Causa: ' . mb_substr($causa, 0, 300),
                 'Il sistema riprova da solo ogni cinque minuti; se resta fermo, rimborsa dai Movimenti.',
+            ],
+        );
+    }
+
+    /**
+     * I KY tornano da soli, gli euro NO: sono passati da Stripe sul conto di
+     * Knm e nessuno qui dentro li restituisce da solo. Se la card non e' stata
+     * emessa ma la quota in euro risulta incassata, serve un rimborso a mano.
+     */
+    private function avvisaRimborsoEuro(GiftCardOrder $gc, bool $arrivatiDopo = false): void
+    {
+        if ((int) $gc->eur_charged_cents <= 0) {
+            return;
+        }
+
+        $incassata = MarketplaceOrderPayment::query()
+            ->where('order_id', $gc->order_id)
+            ->where('status', MarketplaceOrderPayment::STATUS_PAID)
+            ->exists();
+
+        if (! $incassata) {
+            return;
+        }
+
+        $this->alerts->raise(
+            'refund_eur:'.$gc->uuid,
+            'rimborso in euro da fare a mano',
+            [
+                'La gift card non è stata emessa ma il cliente ha pagato '.number_format((int) $gc->eur_charged_cents / 100, 2, ',', '.').' € con la carta'
+                    .($arrivatiDopo ? ' (il pagamento è arrivato dopo la chiusura dell\'ordine)' : '').'.',
+                'Acquisto: '.$gc->uuid.' (ordine shop n. '.$gc->order_id.').',
+                'I KY sono già tornati al cliente; gli euro vanno rimborsati dalla dashboard Stripe del conto di Knm srl.',
             ],
         );
     }
@@ -638,7 +966,20 @@ class GiftCardPurchaseService
                 ? $amount
                 : (int) ($product->cost_cents ?? $product->face_value_cents);
 
-            $disponibile = $driver->balance()->euroAvailableCents;
+            // Il saldo si legge dal vivo SOLO se quello memorizzato (controllo
+            // programmato ogni poche ore, aggiornato a ogni card consegnata) non
+            // basta o e' vecchio: cosi' non si chiama il fornitore a ogni
+            // acquisto. Se il saldo reale fosse comunque piu' basso, il rifiuto
+            // del fornitore porta al rimborso, come sempre.
+            $memorizzato = $product->provider->freshBalanceCents();
+
+            if ($memorizzato !== null && $memorizzato >= $costo) {
+                $disponibile = $memorizzato;
+            } else {
+                $bilancio    = $driver->balance();
+                $disponibile = $bilancio->euroAvailableCents;
+                $product->provider->rememberBalance($bilancio);
+            }
 
             if ($disponibile < $costo) {
                 Log::critical('giftcard.provider.balance_low', ['provider' => $product->provider->key]);

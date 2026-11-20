@@ -5,7 +5,7 @@
 @php
     $eur = fn (?int $c) => $c === null ? '—' : number_format($c / 100, 2, ',', '.');
     $pillOrdine = [
-        'pending' => ['warn', 'In attesa del fornitore'], 'reserved' => ['warn', 'Prenotata'], 'completed' => ['success', 'Consegnata'],
+        'awaiting_payment' => ['warn', 'In attesa del pagamento in euro'], 'pending' => ['warn', 'In attesa del fornitore'], 'reserved' => ['warn', 'Prenotata'], 'completed' => ['success', 'Consegnata'],
         'failed' => ['danger', 'Fallita, rimborso da fare'], 'refunded' => ['info', 'Rimborsata'],
     ];
     [$cls, $lab] = $pillOrdine[$gc->status] ?? ['info', $gc->status];
@@ -28,6 +28,9 @@
                 <tr><th>Card</th><td>{{ $gc->product?->external_code }} · {{ $gc->product?->value_is_variable ? 'importo variabile' : 'taglio fisso' }}</td></tr>
                 <tr><th>Valore nominale</th><td>€ {{ $eur($gc->amount_cents) }}</td></tr>
                 <tr><th>KY incassati dal cliente</th><td>{{ ky_format((int) $gc->ky_charged_cents) }}</td></tr>
+                @if((int) $gc->eur_charged_cents > 0)
+                <tr><th>Quota in euro (Stripe)</th><td>€ {{ $eur($gc->eur_charged_cents) }} @if($gc->payment_expires_at && $gc->status === 'awaiting_payment') · scade alle {{ $gc->payment_expires_at->format('H:i') }} @endif</td></tr>
+                @endif
                 <tr><th>Costo presso il fornitore</th><td>{{ $gc->cost_cents !== null ? '€ ' . $eur($gc->cost_cents) : '—' }}</td></tr>
                 <tr><th>Premi guadagnati / usati</th><td>{{ $gc->reward_earned_cents !== null ? '€ ' . $eur($gc->reward_earned_cents) : '—' }} / {{ $gc->reward_used_cents !== null ? '€ ' . $eur($gc->reward_used_cents) : '—' }}</td></tr>
                 <tr><th>Guadagno (margine)</th><td><strong>{{ $gc->marginCents() !== null ? '€ ' . $eur($gc->marginCents()) : '—' }}</strong> @if($gc->margin_type)<span class="table-muted">({{ $gc->margin_type === 'discount' ? 'sconto' : 'premi' }})</span>@endif</td></tr>
@@ -38,7 +41,7 @@
             </tbody>
         </table>
     </div>
-    @if(in_array($gc->status, ['pending', 'reserved', 'failed'], true))
+    @if(in_array($gc->status, ['awaiting_payment', 'pending', 'reserved', 'failed'], true))
     <form method="POST" action="{{ route('admin.giftcards.retry', $gc) }}" style="margin-top:12px;">@csrf
         <button type="submit" class="cta secondary">Riprova</button>
     </form>

@@ -3,19 +3,24 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\GiftCardOrder;
 use App\Models\GiftCardProduct;
 use App\Models\GiftCardProvider;
+use App\Models\Listing;
 use App\Models\ListingCategory;
 use App\Services\GiftCards\GiftCardCatalogSync;
 use App\Services\GiftCards\GiftCardDriverException;
 use App\Services\GiftCards\GiftCardDrivers;
 use App\Services\GiftCards\GiftCardPublisher;
+use App\Services\GiftCards\GiftCardPurchaseLimits;
 use App\Services\GiftCards\GiftCardPurchaseService;
 use App\Services\GiftCards\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use RuntimeException;
 use Throwable;
@@ -74,7 +79,7 @@ class GiftCardAdminController extends Controller
                 'env'        => $env,
                 'configured' => $driver->isConfigured(),
                 'row'        => $riga,
-                'saldo'      => $this->saldo($chiave, $riga),
+                'saldo'      => $this->saldo($chiave, $riga, $request->boolean('aggiorna')),
             ];
         }
 
@@ -97,7 +102,7 @@ class GiftCardAdminController extends Controller
             ->pluck('n', 'status');
 
         $aperti = GiftCardOrder::query()
-            ->whereIn('status', [GiftCardOrder::STATUS_PENDING, GiftCardOrder::STATUS_RESERVED, GiftCardOrder::STATUS_FAILED])
+            ->whereIn('status', [GiftCardOrder::STATUS_AWAITING_PAYMENT, GiftCardOrder::STATUS_PENDING, GiftCardOrder::STATUS_RESERVED, GiftCardOrder::STATUS_FAILED])
             ->count();
 
         $ordini = GiftCardOrder::query()
@@ -235,6 +240,76 @@ class GiftCardAdminController extends Controller
         return back()->with('portal_success', '«' . $product->name() . '» è stata tolta dallo shop e torna in bozza.');
     }
 
+    /**
+     * Percentuale in KY e limite d'acquisto di UNA card. Si cambia a card
+     * pubblicata senza toccare gli acquisti gia' fatti: valgono dal prossimo.
+     */
+    public function productSettings(Request $request, GiftCardProduct $product): RedirectResponse
+    {
+        $this->autorizza($request);
+
+        $dati = $request->validate([
+            'ky_percentage' => ['required', 'integer', Rule::in(Listing::KY_PERCENTAGES)],
+            'purchase_limit_count' => ['nullable', 'integer', 'min:1', 'max:999'],
+            'purchase_limit_period' => ['nullable', Rule::in(array_keys(GiftCardProduct::PERIODS))],
+        ], [
+            'ky_percentage.in' => 'La percentuale in KY può essere 25, 50, 75 o 100.',
+        ]);
+
+        $pct = (int) $dati['ky_percentage'];
+        $count = $dati['purchase_limit_count'] ?? null;
+        $periodo = $dati['purchase_limit_period'] ?? null;
+
+        // O il limite e' completo (quante volte + per quanto) o non c'e'.
+        if (($count === null) !== ($periodo === null) && $count !== null) {
+            return back()->withInput()->with('portal_error', 'Per limitare l\'acquisto indica quante volte e in quale periodo (o "in totale").');
+        }
+        if ($count === null) {
+            $periodo = null;
+        }
+
+        $prima = ['ky_percentage' => $product->kyPercentage(), 'count' => $product->purchase_limit_count, 'period' => $product->purchase_limit_period];
+
+        try {
+            DB::transaction(function () use ($product, $pct, $count, $periodo) {
+                if ($pct < 100 && $product->listing_id) {
+                    $listing = Listing::query()->find($product->listing_id);
+                    $prezzo = (int) ($listing?->price_ky ?? 0);
+                    if ($listing && $listing->company) {
+                        $this->publisher->assertQuotaIncassabile($listing->company, $prezzo, $pct);
+                    }
+                }
+
+                $product->forceFill([
+                    'ky_percentage' => $pct,
+                    'purchase_limit_count' => $count,
+                    'purchase_limit_period' => $periodo,
+                ])->save();
+
+                // La scheda segue subito: e' lei che decide cosa vede e paga il cliente.
+                if ($product->listing_id) {
+                    Listing::query()->whereKey($product->listing_id)->update([
+                        'ky_percentage' => $pct,
+                        'desired_ky_percentage' => $pct,
+                    ]);
+                }
+
+                AuditLog::create([
+                    'actor_user_id' => request()->user()?->id,
+                    'event' => 'giftcard.product_settings_changed',
+                    'auditable_type' => GiftCardProduct::class,
+                    'auditable_id' => $product->id,
+                    'context' => ['external_code' => $product->external_code, 'ky_percentage' => $pct, 'limit_count' => $count, 'limit_period' => $periodo],
+                ]);
+            });
+        } catch (RuntimeException $e) {
+            return back()->withInput()->with('portal_error', $e->getMessage());
+        }
+
+        return back()->with('portal_success', '«'.$product->name().'»: impostazioni salvate ('.$pct.'% in KY'
+            .($count ? ', '.app(GiftCardPurchaseLimits::class)->etichetta((int) $count, (string) $periodo) : ', nessun limite').').');
+    }
+
     public function retry(Request $request, GiftCardOrder $giftCardOrder): RedirectResponse
     {
         $this->autorizza($request);
@@ -250,6 +325,7 @@ class GiftCardAdminController extends Controller
         $esito = match ($dopo->status) {
             GiftCardOrder::STATUS_COMPLETED => 'La card è stata consegnata al cliente.',
             GiftCardOrder::STATUS_REFUNDED  => 'I KY sono stati restituiti al cliente.',
+            GiftCardOrder::STATUS_AWAITING_PAYMENT => 'In attesa del pagamento in euro del cliente'.($dopo->payment_expires_at ? ' (scade alle '.$dopo->payment_expires_at->format('H:i').')' : '').'.',
             default                         => 'Ancora in corso (stato: ' . $dopo->status . ')' . ($dopo->last_error ? ' — ' . mb_substr($dopo->last_error, 0, 200) : '') . '.',
         };
 
@@ -282,8 +358,19 @@ class GiftCardAdminController extends Controller
      *
      * @return array{cents: ?int, live: bool, error: ?string, reserved: ?int, rewards: ?int, plan: ?string}
      */
-    private function saldo(string $chiave, ?GiftCardProvider $riga): array
+    private function saldo(string $chiave, ?GiftCardProvider $riga, bool $aggiorna = false): array
     {
+        // Di norma si mostra l'ultimo saldo memorizzato (lo aggiorna il
+        // controllo programmato): il fornitore si interroga solo se si preme
+        // «Aggiorna saldo» o se non c'e' ancora nessuna lettura.
+        if (! $aggiorna && $riga && $riga->last_balance_cents !== null && $riga->last_balance_checked_at) {
+            return [
+                'cents' => $riga->last_balance_cents, 'live' => false, 'error' => null,
+                'reserved' => $riga->last_euro_reserved_cents, 'rewards' => $riga->last_reward_balance_cents, 'plan' => $riga->plan,
+                'checked_at' => $riga->last_balance_checked_at,
+            ];
+        }
+
         try {
             $driver = $this->drivers->driver($chiave);
 

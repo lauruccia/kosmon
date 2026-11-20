@@ -152,6 +152,13 @@ class MarketplaceOrderPayment extends Model
         return self::STATUSES[$this->status] ?? $this->status;
     }
 
+    /** Il pagamento della quota in euro di una gift card (si incassa solo con Stripe). */
+    public function isForGiftCard(): bool
+    {
+        return $this->order_id
+            && GiftCardOrder::query()->where('order_id', $this->order_id)->exists();
+    }
+
     public function isPaid(): bool
     {
         return $this->status === self::STATUS_PAID;

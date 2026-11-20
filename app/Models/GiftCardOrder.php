@@ -23,6 +23,8 @@ use Illuminate\Support\Str;
  */
 class GiftCardOrder extends Model
 {
+    public const STATUS_AWAITING_PAYMENT = 'awaiting_payment'; // KY incassati, manca la quota in euro: il fornitore NON e' ancora stato chiamato
+
     public const STATUS_PENDING   = 'pending';    // creato, il fornitore non ha ancora risposto
     public const STATUS_RESERVED  = 'reserved';   // il fornitore lo ha preso in carico, voucher non pronto
     public const STATUS_COMPLETED = 'completed';  // voucher consegnato
@@ -34,6 +36,7 @@ class GiftCardOrder extends Model
         'status', 'amount_cents', 'cost_cents', 'ky_charged_cents',
         'attempts', 'last_attempt_at', 'last_error', 'completed_at', 'refunded_at', 'refund_transfer_id',
         'reward_earned_cents', 'reward_used_cents', 'margin_type', 'vat_type', 'vat_rate_bp',
+        'eur_charged_cents', 'payment_expires_at',
     ];
 
     protected $casts = [
@@ -47,6 +50,8 @@ class GiftCardOrder extends Model
         'last_attempt_at'  => 'datetime',
         'completed_at'     => 'datetime',
         'refunded_at'      => 'datetime',
+        'eur_charged_cents' => 'integer',
+        'payment_expires_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -71,6 +76,17 @@ class GiftCardOrder extends Model
         }
 
         return ((int) $this->amount_cents - (int) $this->cost_cents) + (int) $this->reward_earned_cents;
+    }
+
+    public function isAwaitingPayment(): bool
+    {
+        return $this->status === self::STATUS_AWAITING_PAYMENT;
+    }
+
+    /** La quota in euro e' scaduta (e quindi l'ordine va chiuso)? */
+    public function paymentIsDue(): bool
+    {
+        return $this->isAwaitingPayment() && $this->payment_expires_at !== null && $this->payment_expires_at->lte(now());
     }
 
     /** "ORD-000109-2" -> "ORD-000109": il gruppo di transazione del fornitore. */
