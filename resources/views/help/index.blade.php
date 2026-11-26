@@ -62,7 +62,7 @@
             ['q' => 'Cos\'è KMoney e come funziona il circuito?',
              'a' => 'KMoney è un circuito B2B privato dove le aziende aderenti possono acquistare e vendere beni e servizi utilizzando la valuta interna KY (KiloYield). Ogni azienda registrata ottiene un conto KY e può transare con le altre aziende del circuito.'],
             ['q' => 'Come mi registro e cosa serve per il KYC?',
-             'a' => 'La registrazione è gratuita: crea un account, compila il profilo azienda e carica i documenti KYC richiesti (visura camerale, documento del titolare, codice fiscale azienda). Il team KMoney verificherà i documenti entro 1-3 giorni lavorativi.'],
+             'a' => 'Per registrarti crea un account, compila il profilo azienda e carica i documenti KYC richiesti (visura camerale, documento del titolare, codice fiscale azienda). Il team KMoney verificherà i documenti entro 1-3 giorni lavorativi.'],
             ['q' => 'Come ricevo e invio pagamenti in KY?',
              'a' => 'Dal tuo portale puoi inviare pagamenti digitando l\'account KY del destinatario o scansionando il suo QR dinamico. Puoi anche creare richieste di pagamento da inviare ai tuoi clienti.'],
             ['q' => 'Cos\'è il fido (massimale negativo) e come richiederlo?',

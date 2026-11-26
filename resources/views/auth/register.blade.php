@@ -309,7 +309,7 @@
     <!-- ── FORM PANEL ── -->
     <main class="form-panel">
         <h1 class="form-title">Apri il tuo conto<br><span class="grad">KMoney</span></h1>
-        <p class="form-sub">Scegli il tipo di conto, compila i dati e inizia subito a usare il circuito. La registrazione è gratuita.</p>
+        <p class="form-sub">Scegli il tipo di conto, compila i dati e inizia subito a usare il circuito.</p>
 
         @if ($errors->any())
         <div class="err">

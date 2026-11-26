@@ -489,7 +489,7 @@
       <div class="how-step reveal">
         <div class="step-num">1</div>
         <div class="step-title">Apri un conto</div>
-        <div class="step-desc">Registra la tua azienda gratuitamente. La procedura &egrave; online, richiede pochi minuti e nessun costo di attivazione.</div>
+        <div class="step-desc">Registra la tua azienda. La procedura &egrave; online, richiede pochi minuti.</div>
       </div>
       <div class="how-step reveal">
         <div class="step-num">2</div>
@@ -614,7 +614,7 @@
     <div class="faq-grid">
       <div class="faq-item reveal">
         <div class="faq-q">Aprire il conto &egrave; gratis?</div>
-        <div class="faq-a">S&igrave;, puoi aprire il tuo conto KMoney completamente gratuitamente in pochi minuti. La registrazione non prevede costi di attivazione.</div>
+        <div class="faq-a">No, aprire il conto KMoney costa 30&euro;. Hai due modi per pagare: <strong>in euro</strong> (carta o altro metodo disponibile), e in questo caso ricevi subito 30 KY da spendere nel circuito; oppure <strong>con il conto stesso</strong>, e in questo caso il conto parte in negativo ma ti viene riconosciuto un credito (fido) di 30 KY, che puoi usare per i tuoi acquisti e andrai a coprire con le tue vendite o con una ricarica.</div>
       </div>
       <div class="faq-item reveal">
         <div class="faq-q">Posso usare i KY fuori dal circuito?</div>
@@ -649,7 +649,7 @@
       </div>
       <div class="cta-actions">
         <a href="{{ route('register') }}" class="btn-primary">
-          Crea un account gratuito
+          Crea il tuo account
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
         </a>
         <a href="mailto:info@kosmomoney.com" class="btn-outline">Contattaci</a>
