@@ -66,6 +66,12 @@ trait ManagesPaymentGateways
             }
         }
 
+        // Stripe della piattaforma (gift card): se non si inserisce una chiave
+        // propria resta quello, invece di perdere il collegamento.
+        if ($gateway?->usesPlatformStripe() && empty($credentials['secret_key'])) {
+            $credentials = ['platform' => true];
+        }
+
         // I campi sensibili sono obbligatori alla PRIMA configurazione (non
         // possiamo lasciarli vuoti se non c'era nulla prima).
         if (! $gateway) {

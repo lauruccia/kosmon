@@ -122,6 +122,12 @@ class PaymentGateway extends Model
      */
     public function getIsConfiguredAttribute(): bool
     {
+        // Stripe della piattaforma (lo stesso delle KYCard): la chiave sta in
+        // .env, quindi basta che ci sia li'.
+        if ($this->usesPlatformStripe()) {
+            return (string) config('services.stripe.secret') !== '';
+        }
+
         $required = match ($this->provider) {
             self::PROVIDER_STRIPE => ['secret_key'],
             self::PROVIDER_PAYPAL => ['client_id', 'client_secret'],
@@ -140,6 +146,59 @@ class PaymentGateway extends Model
 
     public function credential(string $key, mixed $default = null): mixed
     {
+        if ($key === 'secret_key' && $this->usesPlatformStripe()) {
+            return config('services.stripe.secret') ?: $default;
+        }
+
         return $this->credentials[$key] ?? $default;
+    }
+
+    /** true se questo metodo Stripe usa le chiavi della piattaforma (.env) e non quelle dell'azienda. */
+    public function usesPlatformStripe(): bool
+    {
+        return $this->provider === self::PROVIDER_STRIPE
+            && ($this->credentials['platform'] ?? false) === true;
+    }
+
+    /**
+     * Metodo Stripe per incassare la quota in euro delle gift card sull'azienda
+     * venditrice (Knm): se l'azienda ha il suo Stripe configurato si usa quello,
+     * altrimenti si usa lo Stripe della piattaforma, lo stesso delle KYCard
+     * (chiavi in .env, mai copiate nel database). Crea la riga al bisogno.
+     * Ritorna null se non c'e' nessun Stripe utilizzabile.
+     */
+    public static function stripeForGiftCards(int $companyId): ?self
+    {
+        $gateway = static::query()
+            ->where('company_id', $companyId)
+            ->where('provider', self::PROVIDER_STRIPE)
+            ->first();
+
+        if ($gateway && $gateway->is_active && $gateway->is_configured) {
+            return $gateway;
+        }
+
+        // Una riga con chiave propria ma spenta resta spenta: e' una scelta di chi l'ha disattivata.
+        if ($gateway && ! $gateway->usesPlatformStripe() && ! empty($gateway->credentials['secret_key'] ?? null)) {
+            return null;
+        }
+
+        if ((string) config('services.stripe.secret') === '') {
+            return null;
+        }
+
+        $dati = [
+            'is_active'   => true,
+            'label'       => 'Stripe KSM (piattaforma)',
+            'credentials' => ['platform' => true],
+        ];
+
+        if ($gateway) {
+            $gateway->forceFill($dati)->save();
+        } else {
+            $gateway = static::create(['company_id' => $companyId, 'provider' => self::PROVIDER_STRIPE] + $dati);
+        }
+
+        return $gateway->refresh();
     }
 }

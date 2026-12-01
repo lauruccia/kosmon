@@ -205,6 +205,26 @@ class GiftCardMixedPaymentTest extends TestCase
         app(GiftCardPublisher::class)->publish($this->product->fresh(), $this->titolare);
     }
 
+    public function test_senza_stripe_dell_azienda_si_usa_quello_della_piattaforma(): void
+    {
+        // Come in produzione: la chiave Stripe e' quella delle KYCard (.env), Knm non ha il suo.
+        config(['services.stripe.secret' => 'sk_test_piattaforma']);
+        $this->product->forceFill(['ky_percentage' => 50])->save();
+
+        $listing = app(GiftCardPublisher::class)->publish($this->product->fresh(), $this->titolare);
+
+        $this->assertSame(GiftCardProduct::STATUS_PUBLISHED, $this->product->fresh()->status);
+        $this->assertSame(50, (int) $listing->fresh()->ky_percentage);
+
+        $gateway = PaymentGateway::where('company_id', $this->knm->id)
+            ->where('provider', PaymentGateway::PROVIDER_STRIPE)->firstOrFail();
+        $this->assertTrue($gateway->usesPlatformStripe());
+        $this->assertTrue($gateway->is_configured);
+        $this->assertSame('sk_test_piattaforma', $gateway->credential('secret_key'));
+        // La chiave non viene copiata nel database.
+        $this->assertArrayNotHasKey('secret_key', $gateway->credentials);
+    }
+
     // ── Scadenza a 60 minuti ─────────────────────────────────────────────
 
     public function test_quota_non_pagata_entro_60_minuti_annulla_e_restituisce_i_ky(): void

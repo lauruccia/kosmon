@@ -160,15 +160,10 @@ class GiftCardPublisher
      */
     public function assertQuotaIncassabile(Company $azienda, int $prezzoKy, int $pct): void
     {
-        $stripe = PaymentGateway::query()
-            ->where('company_id', $azienda->id)
-            ->where('provider', PaymentGateway::PROVIDER_STRIPE)
-            ->active()
-            ->get()
-            ->first(fn ($g) => $g->is_configured);
+        $stripe = PaymentGateway::stripeForGiftCards($azienda->id);
 
         if (! $stripe) {
-            throw new RuntimeException('Per vendere una card con una parte in euro serve Stripe attivo e configurato sull\'azienda venditrice (/azienda/pagamenti).');
+            throw new RuntimeException('Per vendere una card con una parte in euro manca la configurazione Stripe (STRIPE_SECRET nel .env, quello delle KYCard) o Stripe dell\'azienda venditrice (/azienda/pagamenti).');
         }
 
         $quota = $prezzoKy - (int) round($prezzoKy * $pct / 100);

@@ -233,12 +233,7 @@ class GiftCardPurchaseService
 
         $nonDisponibile = 'Il pagamento in euro di questa card non è al momento disponibile: riprova più tardi.';
 
-        $stripe = PaymentGateway::query()
-            ->where('company_id', $listing->company_id)
-            ->where('provider', PaymentGateway::PROVIDER_STRIPE)
-            ->active()
-            ->get()
-            ->first(fn (PaymentGateway $g) => $g->is_configured);
+        $stripe = PaymentGateway::stripeForGiftCards((int) $listing->company_id);
 
         if (! $stripe) {
             Log::critical('giftcard.stripe.missing', ['company_id' => $listing->company_id]);
