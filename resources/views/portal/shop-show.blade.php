@@ -381,7 +381,7 @@
                 <strong>Pagamento misto:</strong>
                 Paga {{ ky_format($listing->effective_ky_amount) }} KY ora e
                 {{ ky_format($listing->effective_euro_amount) }} &euro; subito dopo
-                con carta, PayPal o bonifico.
+                {{ $eGiftCard ? 'con carta.' : 'con carta, PayPal o bonifico.' }}
             </div>
             @endif
 
