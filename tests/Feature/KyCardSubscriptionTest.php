@@ -809,7 +809,15 @@ class KyCardSubscriptionTest extends TestCase
         config(['services.stripe.secret' => 'sk_test_x', 'services.stripe.key' => 'pk_test_x']);
     }
 
-    public function test_checkout_page_offers_installments_and_recurring_only_where_the_flags_say_so(): void
+    /** Il catalogo che la pagina /ricarica passa allo script (id => riga). */
+    private function catalogoDaHtml(string $html): \Illuminate\Support\Collection
+    {
+        $this->assertSame(1, preg_match('/var catalog = (.*?);\n/s', $html, $m), 'catalogo non trovato nella pagina');
+
+        return collect(json_decode($m[1], true))->keyBy('id');
+    }
+
+    public function test_ricarica_page_offers_installments_and_recurring_only_where_the_flags_say_so(): void
     {
         $this->stripeConfigured();
         [$buyer] = $this->makeBuyer();
@@ -824,32 +832,38 @@ class KyCardSubscriptionTest extends TestCase
             'bonus_type' => 'fixed', 'bonus_value' => 0, 'is_active' => true,
         ]);
 
+        // 26/10/2026: il vecchio link alla card porta alla pagina unica con il taglio scelto.
         $this->actingAs($buyer)->get(route('portal.ky-cards.checkout', $big))
-            ->assertOk()
-            ->assertSee('data-mode="installments"', false)
-            ->assertSee('data-n="3" data-amount="400,00"', false)
-            ->assertSee('data-n="12" data-amount="100,00"', false)
-            ->assertDontSee('data-mode="recurring"', false);
+            ->assertRedirect(route('portal.ky-cards.index', ['taglio' => $big->id]));
 
-        $this->actingAs($buyer)->get(route('portal.ky-cards.checkout', $monthly))
-            ->assertOk()
-            ->assertSee('data-mode="recurring"', false)
-            ->assertDontSee('data-mode="installments"', false);
+        $catalogo = $this->catalogoDaHtml(
+            $this->actingAs($buyer)->get(route('portal.ky-cards.index', ['taglio' => $big->id]))->assertOk()->getContent()
+        );
 
-        $this->actingAs($buyer)->get(route('portal.ky-cards.checkout', $plain))
-            ->assertOk()
-            ->assertDontSee('data-mode="installments"', false)
-            ->assertDontSee('data-mode="recurring"', false);
+        $opzioni = collect($catalogo[$big->id]['installments']['options'])->pluck('amount', 'n');
+        $this->assertSame('400,00', $opzioni[3]);
+        $this->assertSame('100,00', $opzioni[12]);
+        $this->assertNull($catalogo[$big->id]['recurring']);
+
+        $this->assertNotNull($catalogo[$monthly->id]['recurring']);
+        $this->assertNull($catalogo[$monthly->id]['installments']);
+
+        $this->assertNull($catalogo[$plain->id]['installments']);
+        $this->assertNull($catalogo[$plain->id]['recurring']);
     }
 
-    public function test_checkout_page_hides_installments_when_stripe_is_not_configured(): void
+    public function test_ricarica_page_hides_installments_when_stripe_is_not_configured(): void
     {
         config(['services.stripe.secret' => null, 'services.stripe.key' => null]);
         [$buyer] = $this->makeBuyer();
+        $big = $this->bigCard();
 
-        $this->actingAs($buyer)->get(route('portal.ky-cards.checkout', $this->bigCard()))
-            ->assertOk()
-            ->assertDontSee('data-mode="installments"', false);
+        $catalogo = $this->catalogoDaHtml(
+            $this->actingAs($buyer)->get(route('portal.ky-cards.index', ['taglio' => $big->id]))->assertOk()->getContent()
+        );
+
+        $this->assertNull($catalogo[$big->id]['installments']);
+        $this->assertNull($catalogo[$big->id]['recurring']);
     }
 
     public function test_buying_in_installments_creates_the_plan_and_sends_the_customer_to_stripe(): void
@@ -946,23 +960,24 @@ class KyCardSubscriptionTest extends TestCase
     {
         $this->stripeConfigured();
         [$buyer] = $this->makeBuyer();
-        $this->bigCard();
-        $this->monthlyCard();
-        KyCard::create([
+        $big = $this->bigCard();
+        $monthly = $this->monthlyCard();
+        $plain = KyCard::create([
             'name' => 'KYCard Semplice', 'price_eur_cents' => 5000, 'ky_base_amount' => 5000,
             'bonus_type' => 'fixed', 'bonus_value' => 0, 'is_active' => true,
         ]);
 
         $html = $this->actingAs($buyer)->get(route('portal.ky-cards.index'))
             ->assertOk()
-            ->assertSee('Anche a rate', false)
-            ->assertSee('100,00', false)
-            ->assertSee('Anche <strong>ogni mese</strong>', false)
+            ->assertSee('data-mode="installments"', false)
+            ->assertSee('data-mode="recurring"', false)
             ->getContent();
 
         // una sola card a rate e una sola a rinnovo: la card semplice non ne porta
-        $this->assertSame(1, substr_count($html, 'Anche a rate'));
-        $this->assertSame(1, substr_count($html, 'Anche <strong>ogni mese</strong>'));
+        $catalogo = $this->catalogoDaHtml($html);
+        $this->assertSame([$big->id], $catalogo->filter(fn ($c) => $c['installments'] !== null)->keys()->all());
+        $this->assertSame([$monthly->id], $catalogo->filter(fn ($c) => $c['recurring'] !== null)->keys()->all());
+        $this->assertNull($catalogo[$plain->id]['installments']);
     }
 
     public function test_ricarica_list_does_not_advertise_plans_without_stripe(): void
@@ -972,10 +987,11 @@ class KyCardSubscriptionTest extends TestCase
         $this->bigCard();
         $this->monthlyCard();
 
-        $this->actingAs($buyer)->get(route('portal.ky-cards.index'))
-            ->assertOk()
-            ->assertDontSee('Anche a rate', false)
-            ->assertDontSee('Anche <strong>ogni mese</strong>', false);
+        $catalogo = $this->catalogoDaHtml(
+            $this->actingAs($buyer)->get(route('portal.ky-cards.index'))->assertOk()->getContent()
+        );
+
+        $this->assertCount(0, $catalogo->filter(fn ($c) => $c['installments'] !== null || $c['recurring'] !== null));
     }
 
     public function test_with_test_keys_and_a_clock_id_the_customer_is_created_inside_the_test_clock(): void

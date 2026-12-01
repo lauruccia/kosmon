@@ -362,7 +362,8 @@ class MlmAgentRequestFlowTest extends TestCase
     public function test_a_fiscal_code_already_used_by_another_user_is_refused(): void
     {
         $other = $this->makeClient();
-        $other->forceFill(['fiscal_code' => 'RSSMRA85M01H501Z'])->save();
+        // Dal 26/10/2026 il codice fiscale e' unico solo fra gli incaricati di vendita.
+        $other->forceFill(['fiscal_code' => 'RSSMRA85M01H501Z', 'mlm_role' => 'agente'])->save();
 
         $user = $this->promoteWithoutContractData();
 

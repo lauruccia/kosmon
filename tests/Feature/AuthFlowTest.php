@@ -122,12 +122,15 @@ class AuthFlowTest extends TestCase
         $this->post('/register', $dati)->assertRedirect('/dashboard');
         auth()->logout();
 
-        // Stesso codice fiscale, tutto il resto diverso.
+        // Stesso codice fiscale, tutto il resto diverso: dal 26/10/2026 il codice
+        // fiscale non e' piu' un vincolo (la stessa persona puo' aprire piu' conti,
+        // personale + una o piu' aziende). Resta unica la P.IVA.
         $this->post('/register', array_merge($dati, [
             'email' => 'altra.mail@example.test',
             'company_name' => 'Seconda SRL',
             'vat_number' => '02607740518',
-        ]))->assertSessionHasErrors('fiscal_code');
+        ]))->assertSessionDoesntHaveErrors('fiscal_code')->assertRedirect('/dashboard');
+        auth()->logout();
 
         // Stessa P.IVA.
         $this->post('/register', array_merge($dati, [
@@ -141,7 +144,8 @@ class AuthFlowTest extends TestCase
             'fiscal_code' => 'RSSMRA80A01H501U',
         ]))->assertSessionHasErrors('email');
 
-        $this->assertDatabaseCount('companies', 1);
+        // Prima azienda + seconda (stesso codice fiscale, ora ammesso): le altre due sono rifiutate.
+        $this->assertDatabaseCount('companies', 2);
     }
 
     public function test_registrazione_privato_con_codice_fiscale_ripetuto_non_da_500(): void

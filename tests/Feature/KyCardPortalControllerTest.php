@@ -89,6 +89,11 @@ class KyCardPortalControllerTest extends TestCase
 
         $this->actingAs($user)
             ->get(route('portal.ky-cards.checkout', $card))
+            // 26/10/2026: il vecchio link alla card porta alla pagina unica /ricarica
+            // con il taglio gia' scelto.
+            ->assertRedirect(route('portal.ky-cards.index', ['taglio' => $card->id]));
+        $this->actingAs($user)
+            ->get(route('portal.ky-cards.index', ['taglio' => $card->id]))
             ->assertOk();
     }
 

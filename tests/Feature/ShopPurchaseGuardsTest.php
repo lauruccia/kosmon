@@ -160,10 +160,10 @@ class ShopPurchaseGuardsTest extends TestCase
 
     public function test_un_prodotto_sopra_il_limite_per_singolo_movimento_non_si_puo_comprare(): void
     {
-        // Il default globale è 200.000 centesimi = 2.000,00 KY per movimento.
-        [$buyer, $buyerAccount] = $this->makeBuyer(saldo: 500000);
+        // Il default globale è 2.500.000 centesimi = 25.000,00 KY per movimento.
+        [$buyer, $buyerAccount] = $this->makeBuyer(saldo: 5000000);
         [$company, , $sellerAccount] = $this->makeSeller();
-        $listing = $this->makeListing($company, prezzo: 250000, kyPercentage: 100);
+        $listing = $this->makeListing($company, prezzo: 2600000, kyPercentage: 100);
 
         $this->actingAs($buyer)
             ->post(route('portal.shop.buy', $listing), ['accetto_condizioni' => '1'])
@@ -175,7 +175,7 @@ class ShopPurchaseGuardsTest extends TestCase
                 'limite massimo per singola operazione'
             ));
 
-        $this->assertSame(500000, $buyerAccount->fresh()->available_balance);
+        $this->assertSame(5000000, $buyerAccount->fresh()->available_balance);
         $this->assertSame(0, $sellerAccount->fresh()->available_balance);
         $this->assertSame(0, Transfer::where('kind', 'portal_marketplace_order')->count());
     }
