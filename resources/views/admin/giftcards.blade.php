@@ -7,6 +7,25 @@
 </form>
 @endsection
 
+@push('head')
+<style>
+    .gc-set { display:flex; flex-direction:column; gap:10px; width:250px; max-width:100%; font-size:12.5px; }
+    .gc-set .gc-f { display:flex; flex-direction:column; gap:4px; min-width:0; }
+    .gc-set .gc-l { color:#64748b; font-weight:700; font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; }
+    .gc-set select, .gc-set input[type=number] { height:36px !important; min-height:0 !important; padding:0 10px !important; font-size:13px !important; line-height:1.2 !important; width:100% !important; margin:0 !important; box-sizing:border-box !important; border-radius:9px; border:1px solid var(--line-strong, #cbd5e1) !important; background-color:var(--surface, #fff); color:var(--ink, #0f172a); }
+    .gc-set select:focus, .gc-set input[type=number]:focus { border-color:var(--primary, #0f52c4) !important; box-shadow:0 0 0 3px rgba(15,82,196,.12); outline:none; }
+    .gc-set .gc-row { display:flex; gap:6px; min-width:0; }
+    .gc-set .gc-row input[type=number] { flex:0 0 66px; width:66px !important; }
+    .gc-set .gc-row select { flex:1 1 0; min-width:0; }
+    .gc-set .gc-sum { color:#475569; font-size:12px; line-height:1.3; }
+    .gc-set .gc-act { display:flex; align-items:center; gap:10px; }
+    .gc-set .gc-act button { height:34px; min-height:0 !important; padding:0 16px !important; }
+    .gc-set.gc-dirty .gc-act button { background:#0f52c4; color:#fff; border-color:#0f52c4; }
+    .gc-set .gc-hint { display:none; color:#b45309; font-size:12px; }
+    .gc-set.gc-dirty .gc-hint { display:inline; }
+</style>
+@endpush
+
 @section('content')
 @include('admin.partials.giftcards-tabs', ['tab' => 'catalogo'])
 @php
@@ -261,27 +280,51 @@
                             {{ ky_format((int) $p->ky_price_cents) }}
                         @endif
                     </td>
-                    <td style="min-width:210px;">
+                    <td style="min-width:270px;vertical-align:top;">
                         @if(in_array($p->status, ['draft', 'published'], true))
-                        <form method="POST" action="{{ route('admin.giftcards.product-settings', $p) }}" style="display:flex;flex-direction:column;gap:5px;font-size:12.5px;">
+                        @php
+                            $pctKy = $p->kyPercentage();
+                            $sommaKy = ! $p->value_is_variable ? (int) round((int) $p->ky_price_cents * $pctKy / 100) : null;
+                            $sommaEur = ! $p->value_is_variable ? (int) $p->ky_price_cents - $sommaKy : null;
+                        @endphp
+                        <form method="POST" id="gc-form-{{ $p->id }}" action="{{ route('admin.giftcards.product-settings', $p) }}" class="gc-set" oninput="this.classList.add('gc-dirty')" onchange="this.classList.add('gc-dirty')">
                             @csrf
-                            <label>In KY:
-                                <select name="ky_percentage" style="padding:3px 6px;">
+                            @if($p->status === 'draft' && ! $categoriaFissa)<input type="hidden" name="category" class="categoria-copia" value="{{ $categorie->first()?->slug }}">@endif
+                            <div class="gc-f">
+                                <span class="gc-l">Pagamento</span>
+                                <select name="ky_percentage" data-no-search aria-label="Quota pagata in KY">
                                     @foreach(\App\Models\Listing::KY_PERCENTAGES as $pc)
-                                        <option value="{{ $pc }}" @selected($p->kyPercentage() === $pc)>{{ $pc }}%{{ $pc < 100 ? ' + ' . (100 - $pc) . '% € (Stripe)' : '' }}</option>
+                                        <option value="{{ $pc }}" @selected($pctKy === $pc)>{{ $pc < 100 ? $pc . '% KY + ' . (100 - $pc) . '% € (Stripe)' : '100% in KY' }}</option>
                                     @endforeach
                                 </select>
-                            </label>
-                            <label>Limite:
-                                <input type="number" name="purchase_limit_count" min="1" max="999" value="{{ $p->purchase_limit_count }}" placeholder="∞" style="width:56px;padding:3px 6px;">
-                                <select name="purchase_limit_period" style="padding:3px 6px;">
-                                    <option value="">nessun limite</option>
-                                    @foreach(\App\Models\GiftCardProduct::PERIODS as $k => $nome)
-                                        <option value="{{ $k }}" @selected($p->purchase_limit_period === $k)>{{ $nome }}</option>
-                                    @endforeach
-                                </select>
-                            </label>
-                            <button type="submit" class="cta secondary" style="padding:4px 10px;align-self:flex-start;">Salva</button>
+                                @if($sommaKy !== null)
+                                    <span class="gc-sum">
+                                        @if($sommaEur > 0)
+                                            Il cliente paga {{ ky_format($sommaKy) }} KY + {{ number_format($sommaEur / 100, 2, ',', '.') }} € con carta
+                                        @else
+                                            Il cliente paga tutto in KY
+                                        @endif
+                                    </span>
+                                @endif
+                            </div>
+                            <div class="gc-f">
+                                <span class="gc-l">Limite d'acquisto</span>
+                                <div class="gc-row">
+                                    <input type="number" name="purchase_limit_count" min="1" max="999" value="{{ $p->purchase_limit_count }}" placeholder="∞" aria-label="Quante volte">
+                                    <select name="purchase_limit_period" data-no-search aria-label="Periodo del limite">
+                                        <option value="">nessun limite</option>
+                                        @foreach(\App\Models\GiftCardProduct::PERIODS as $k => $nome)
+                                            <option value="{{ $k }}" @selected($p->purchase_limit_period === $k)>{{ $nome }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            @if($p->status === 'published')
+                            <div class="gc-act">
+                                <button type="submit" class="cta secondary">Salva</button>
+                                <span class="gc-hint">modifiche non salvate</span>
+                            </div>
+                            @endif
                         </form>
                         @endif
                     </td>
@@ -296,11 +339,7 @@
                                 <button type="submit" class="cta secondary" style="padding:6px 12px;">Ritira</button>
                             </form>
                         @elseif($p->status === 'draft')
-                            <form method="POST" action="{{ route('admin.giftcards.publish', $p) }}" style="display:inline;">
-                                @csrf
-                                @if(! $categoriaFissa)<input type="hidden" name="category" class="categoria-copia" value="{{ $categorie->first()?->slug }}">@endif
-                                <button type="submit" class="cta" style="padding:6px 14px;">Pubblica</button>
-                            </form>
+                            <button type="submit" form="gc-form-{{ $p->id }}" name="pubblica" value="1" class="cta" style="padding:6px 14px;">Salva e pubblica</button>
                         @endif
                     </td>
                 </tr>

@@ -306,8 +306,21 @@ class GiftCardAdminController extends Controller
             return back()->withInput()->with('portal_error', $e->getMessage());
         }
 
-        return back()->with('portal_success', '«'.$product->name().'»: impostazioni salvate ('.$pct.'% in KY'
-            .($count ? ', '.app(GiftCardPurchaseLimits::class)->etichetta((int) $count, (string) $periodo) : ', nessun limite').').');
+        $riepilogo = $pct.'% in KY'
+            .($count ? ', '.app(GiftCardPurchaseLimits::class)->etichetta((int) $count, (string) $periodo) : ', nessun limite');
+
+        // Pulsante unico «Salva e pubblica» sulle bozze: dopo aver salvato mette in vendita.
+        if ($request->boolean('pubblica') && $product->fresh()->status === GiftCardProduct::STATUS_DRAFT) {
+            try {
+                $listing = $this->publisher->publish($product->fresh(), $request->user(), $this->categoria($request));
+            } catch (RuntimeException|GiftCardDriverException $e) {
+                return back()->with('portal_error', '«'.$product->name().'»: impostazioni salvate ('.$riepilogo.'), ma la card non è stata pubblicata: '.$e->getMessage());
+            }
+
+            return back()->with('portal_success', '«'.$product->name().'» è in vendita nello shop ('.ky_format((int) $listing->price_ky).' KY; '.$riepilogo.').');
+        }
+
+        return back()->with('portal_success', '«'.$product->name().'»: impostazioni salvate ('.$riepilogo.').');
     }
 
     public function retry(Request $request, GiftCardOrder $giftCardOrder): RedirectResponse

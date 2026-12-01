@@ -439,4 +439,49 @@ class GiftCardMixedPaymentTest extends TestCase
         $this->actingAs($utente)->post(route('admin.giftcards.product-settings', $this->product), ['ky_percentage' => 50])
             ->assertStatus(403);
     }
+
+    private function adminSuper(): User
+    {
+        return User::create([
+            'name' => 'Admin', 'email' => 'a-'.Str::random(5).'@t.test', 'password' => 'secret123',
+            'account_holder_type' => 'private', 'role' => 'system-superadmin', 'is_active' => true,
+            'is_super_admin' => true, 'email_verified_at' => now(),
+        ]);
+    }
+
+    public function test_salva_e_pubblica_dalla_bozza_con_una_sola_azione(): void
+    {
+        $this->stripe();
+
+        $this->actingAs($this->adminSuper())->post(route('admin.giftcards.product-settings', $this->product), [
+            'ky_percentage' => 50, 'purchase_limit_count' => 1, 'purchase_limit_period' => 'month', 'pubblica' => 1,
+        ])->assertSessionHas('portal_success');
+
+        $p = $this->product->fresh();
+        $this->assertSame(GiftCardProduct::STATUS_PUBLISHED, $p->status);
+        $this->assertNotNull($p->listing_id);
+        $this->assertSame(50, (int) Listing::findOrFail($p->listing_id)->ky_percentage);
+        $this->assertSame('month', $p->purchase_limit_period);
+    }
+
+    public function test_salva_e_pubblica_senza_stripe_salva_ma_non_pubblica_e_lo_dice(): void
+    {
+        $r = $this->actingAs($this->adminSuper())->post(route('admin.giftcards.product-settings', $this->product), [
+            'ky_percentage' => 50, 'pubblica' => 1,
+        ]);
+
+        $r->assertSessionHas('portal_error');
+        $this->assertStringContainsString('non è stata pubblicata', (string) session('portal_error'));
+        $p = $this->product->fresh();
+        $this->assertSame(GiftCardProduct::STATUS_DRAFT, $p->status);
+        $this->assertNull($p->listing_id);
+    }
+
+    public function test_salvare_senza_il_flag_non_pubblica(): void
+    {
+        $this->actingAs($this->adminSuper())->post(route('admin.giftcards.product-settings', $this->product), ['ky_percentage' => 100])
+            ->assertSessionHas('portal_success');
+
+        $this->assertSame(GiftCardProduct::STATUS_DRAFT, $this->product->fresh()->status);
+    }
 }
