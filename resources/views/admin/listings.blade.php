@@ -62,7 +62,7 @@
     @if($listings->isEmpty())
         <div class="empty-state">Nessun prodotto trovato{{ $search || $statusFilter ? ' per i filtri selezionati' : '' }}.</div>
     @else
-    <form id="csv-sel" method="POST" action="{{ url('/admin/listings/csv/esporta') }}" style="display:none;">@csrf</form>
+    <form id="csv-sel" method="POST" action="{{ route('admin.listings.csv.export-selected') }}" style="display:none;">@csrf</form>
     <div style="margin-bottom:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
         <button type="submit" form="csv-sel" id="csv-go" class="cta secondary" disabled>Esporta selezionati (CSV)</button>
         <span class="subtle" id="csv-count" style="font-size:12px;">Spunta i prodotti nella prima colonna.</span>

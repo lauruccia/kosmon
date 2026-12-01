@@ -93,7 +93,7 @@ class KyCardSubscriptionService
             'installments_paid'  => 0,
             'amount_cents'       => $amountCents,
             'card_price_cents'   => (int) $card->price_eur_cents,
-            'ky_total'           => (int) $card->ky_total,
+            'ky_total'           => $card->kyTotalFor($kind),
             'status'             => KyCardSubscription::PENDING,
         ]);
 

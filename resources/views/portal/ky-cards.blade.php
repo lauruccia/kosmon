@@ -219,18 +219,19 @@
     <div class="page-intro-body">
         <span class="eyebrow">Ricarica</span>
         <h2>Aggiungi KY al tuo conto</h2>
-        <p>Scegli un taglio: paghi in euro e ricevi i KY sul conto, cashback compreso.
-           Con carta l'accredito e' immediato; con bonifico appena il pagamento risulta ricevuto.</p>
+        <p>Scegli il taglio e come pagare: ricevi i KY sul conto, cashback compreso.
+           Con carta l'accredito è immediato; con bonifico appena il pagamento risulta ricevuto.</p>
     </div>
     <div style="text-align:right;flex-shrink:0;">
-        <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-muted);">Saldo attuale</div>
+        <a href="{{ route('portal.ky-cart.show', ($redirectTo ?? null) ? ['redirect_to' => $redirectTo] : []) }}" class="kyc-cartlink" aria-label="Vai al carrello">🛒 Carrello {!! ($cartCount ?? 0) > 0 ? "<span class=\"kyc-cartlink__n\">".(int) $cartCount."</span>" : "" !!}</a>
+        <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-muted);margin-top:8px;">Saldo attuale</div>
         <div style="font-size:22px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;">
             {{ ky_format($currentAccount->available_balance) }} <span style="font-size:12px;font-weight:700;color:var(--ink-soft);">KY</span>
         </div>
     </div>
 </section>
 
-{{-- ── CATALOGO CARD ────────────────────────────────────────────────────── --}}
+{{-- ── UN SOLO PRODOTTO: KYCARD, CON LA TENDINA DEI TAGLI (26/10/2026) ──── --}}
 @if($cards->isEmpty())
     <div class="card light-card" style="padding:48px;text-align:center;color:var(--ink-muted);">
         <div style="font-size:40px;margin-bottom:12px;">💳</div>
@@ -238,76 +239,211 @@
         <div style="font-size:13px;">Torna presto: nuovi tagli in arrivo.</div>
     </div>
 @else
-    <div class="kyc-grid">
-        @php $stripeReady = (bool) config('services.stripe.secret') && (bool) config('services.stripe.key'); @endphp
-        @foreach($cards as $card)
-        @php
-            // 22/10/2026: rate e rinnovo mensile, solo carta (vedi flag della card in admin).
-            $planOptions   = $stripeReady ? $card->availableInstallmentOptions() : [];
-            $planRecurring = $stripeReady && (bool) $card->recurring_enabled;
-        @endphp
-        <a class="kyc-card {{ $card->ky_bonus > 0 ? 'is-bonus' : '' }}"
-           href="{{ route('portal.ky-cards.checkout', $card) }}{{ ($redirectTo ?? null) ? '?redirect_to=' . urlencode($redirectTo) : '' }}"
-           aria-label="Acquista {{ $card->name }}: paghi {{ number_format($card->price_eur, 2, ',', '.') }} euro e ricevi {{ ky_format($card->ky_total) }} KY">
+<div class="kyc-conf" id="kyc-conf">
+    <div class="card kyc-conf__main">
+        <label class="kyc-lbl" for="kyc-taglio">1 · Scegli il taglio</label>
+        <select id="kyc-taglio" class="kyc-select">
+            @foreach($catalog as $c)
+                <option value="{{ $c['id'] }}" @selected($c['id'] === $selectedId)>{{ $c['price'] }} €</option>
+            @endforeach
+        </select>
 
-            <div class="kyc-card__head">
-                @if($card->ky_bonus > 0)
-                    <span class="kyc-card__badge">{{ $card->bonus_label }}</span>
-                @endif
-                <span class="kyc-card__eyebrow">KYCard</span>
-                <span class="kyc-card__name">{{ $card->name }}</span>
-                @if($card->description)
-                    <span class="kyc-card__desc">{{ $card->description }}</span>
-                @endif
-                <span class="kyc-card__pay">
-                    @if($card->stripe_price_id && config('services.stripe.key'))
-                        <span>💳 Carta</span>
-                    @endif
-                    @if(config('services.paypal.client_id'))
-                        <span>🅿 PayPal</span>
-                    @endif
-                    <span>🏦 Bonifico</span>
-                </span>
+        <div class="kyc-lbl" style="margin-top:20px;">2 · Come vuoi acquistarla?</div>
+        <div class="pay-modes" id="kyc-modes" role="radiogroup" aria-label="Modalità di acquisto">
+            <label class="pay-mode is-active" data-mode="single">
+                <input type="radio" name="kyc_mode" value="single" checked>
+                <span class="pay-mode__title">Acquisto singolo</span>
+                <span class="pay-mode__price" data-f="single-ky"></span>
+                <span class="pay-mode__hint"><b data-f="single-label"></b> di KY in più · paghi una volta</span>
+            </label>
+            <label class="pay-mode" data-mode="recurring" id="kyc-mode-recurring">
+                <input type="radio" name="kyc_mode" value="recurring">
+                <span class="pay-mode__title">Ogni mese</span>
+                <span class="pay-mode__price" data-f="recurring-ky"></span>
+                <span class="pay-mode__hint"><b data-f="recurring-label"></b> di KY in più · disdici quando vuoi</span>
+            </label>
+            <label class="pay-mode" data-mode="installments" id="kyc-mode-installments">
+                <input type="radio" name="kyc_mode" value="installments">
+                <span class="pay-mode__title">A rate</span>
+                <span class="pay-mode__price" data-f="installments-ky"></span>
+                <span class="pay-mode__hint"><b data-f="installments-label"></b> di KY in più · KY subito, zero interessi</span>
+            </label>
+        </div>
+
+        <div id="kyc-n-wrap" style="display:none;margin-top:16px;">
+            <div class="kyc-lbl">Numero di rate</div>
+            <div class="pay-ns" id="kyc-ns"></div>
+        </div>
+
+        <div id="kyc-qty-wrap" style="margin-top:20px;">
+            <div class="kyc-lbl">3 · Quante card?</div>
+            <div class="kyc-qty">
+                <button type="button" id="kyc-qty-minus" aria-label="Meno">−</button>
+                <input type="number" id="kyc-qty" value="1" min="1" max="{{ \App\Services\KyCardOrderService::MAX_PER_LINE }}" inputmode="numeric" aria-label="Quantità">
+                <button type="button" id="kyc-qty-plus" aria-label="Più">+</button>
             </div>
-
-            <div class="kyc-card__body">
-                <div class="kyc-deal">
-                    <div class="kyc-row">
-                        <span class="kyc-row__label">Paghi</span>
-                        <span class="kyc-row__value">{{ number_format($card->price_eur, 2, ',', '.') }}<span class="kyc-row__unit"> €</span></span>
-                    </div>
-                    <div class="kyc-row kyc-row--get">
-                        <span class="kyc-row__label">Ricevi</span>
-                        <span class="kyc-row__value">{{ ky_format($card->ky_total) }}<span class="kyc-row__unit"> KY</span></span>
-                    </div>
-                </div>
-
-                @if($card->ky_bonus > 0)
-                <div class="kyc-card__bonus">
-                    🎁 <strong>{{ ky_format($card->ky_base_amount) }} KY</strong> + <strong>{{ ky_format($card->ky_bonus) }} KY</strong> di cashback
-                </div>
-                @endif
-
-                {{-- Una sola riga, sempre alta uguale: le card restano allineate. --}}
-                @if(count($planOptions) > 0 || $planRecurring)
-                @php $maxN = count($planOptions) ? max($planOptions) : null; @endphp
-                <div class="kyc-card__plan">
-                    @if($maxN)
-                        <span>🗓 Anche a rate · da <strong>{{ number_format($card->price_eur / $maxN, 2, ',', '.') }} €</strong>/mese</span>
-                    @endif
-                    @if($planRecurring)
-                        <span>🔁 Anche <strong>ogni mese</strong></span>
-                    @endif
-                </div>
-                @endif
-
-                <span class="kyc-card__cta">Acquista ora <span aria-hidden="true">›</span></span>
-            </div>
-        </a>
-        @endforeach
+            <div class="kyc-hint">Vuoi più tagli diversi? Aggiungine uno, poi torna qui e scegline un altro: li paghi insieme dal carrello.</div>
+        </div>
     </div>
 
-    <p class="kyc-note">I KY arrivano sul conto a pagamento riuscito. Nessun costo aggiuntivo oltre al prezzo indicato.</p>
+    <aside class="card kyc-conf__sum">
+        <div class="kyc-lbl">Riepilogo</div>
+        <div class="kyc-sumrow"><span id="kyc-sum-label">Paghi</span><strong id="kyc-sum-pay"></strong></div>
+        <div class="kyc-sumrow kyc-sumrow--ky"><span>Ricevi</span><strong id="kyc-sum-ky"></strong></div>
+        <div class="kyc-sumbonus" id="kyc-sum-bonus"></div>
+        <div class="kyc-sumlater" id="kyc-sum-later" style="display:none;"></div>
+
+        {{-- Acquisto singolo: carrello (aggiungi / acquista ora) --}}
+        <form method="POST" action="{{ route('portal.ky-cart.add') }}" id="kyc-form-single">
+            @csrf
+            <input type="hidden" name="ky_card_id" id="kyc-f-card">
+            <input type="hidden" name="quantity" id="kyc-f-qty" value="1">
+            @if($redirectTo ?? null)<input type="hidden" name="redirect_to" value="{{ $redirectTo }}">@endif
+            <button type="submit" name="subito" value="1" class="cta" style="width:100%;justify-content:center;font-size:14px;padding:13px 20px;border-radius:10px;">Acquista ora →</button>
+            <button type="submit" name="subito" value="0" class="cta secondary" style="width:100%;justify-content:center;font-size:14px;padding:12px 20px;border-radius:10px;margin-top:8px;">🛒 Aggiungi al carrello</button>
+        </form>
+
+        {{-- Rinnovo mensile / rate: abbonamento Stripe, uno per volta --}}
+        <form method="POST" action="#" id="kyc-form-sub" style="display:none;">
+            @csrf
+            <input type="hidden" name="kind" id="kyc-f-kind">
+            <input type="hidden" name="installments" id="kyc-f-n">
+            @if($redirectTo ?? null)<input type="hidden" name="redirect_to" value="{{ $redirectTo }}">@endif
+            <button type="submit" id="kyc-sub-cta" class="cta" style="width:100%;justify-content:center;font-size:14px;padding:13px 20px;border-radius:10px;"></button>
+            <div class="kyc-hint" style="margin-top:10px;">Pagamento con carta, addebito automatico. Verrai reindirizzato su Stripe: i dati della carta non passano da noi.</div>
+        </form>
+    </aside>
+</div>
+
+<p class="kyc-note">I KY arrivano sul conto a pagamento riuscito. Nessun costo aggiuntivo oltre al prezzo indicato.</p>
+
+@include('portal.partials.ky-pay-styles')
+<style>
+.kyc-conf { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:20px; align-items:start; margin-bottom:22px; }
+.kyc-conf__main, .kyc-conf__sum { padding:22px; }
+.kyc-conf__sum { position:sticky; top:16px; }
+.kyc-lbl { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color:var(--ink-muted); margin-bottom:8px; }
+.kyc-select { width:100%; max-width:340px; font-size:18px; font-weight:800; padding:12px 14px; border:2px solid var(--line); border-radius:12px; background:var(--surface); color:var(--ink); }
+.kyc-qty { display:inline-flex; align-items:stretch; border:2px solid var(--line); border-radius:12px; overflow:hidden; background:var(--surface); }
+.kyc-qty button { width:44px; border:0; background:var(--surface); color:var(--ink); font-size:20px; font-weight:700; cursor:pointer; }
+.kyc-qty button:hover { background:var(--primary-light); }
+.kyc-qty input { width:64px; text-align:center; border:0; border-left:2px solid var(--line); border-right:2px solid var(--line); font-size:17px; font-weight:800; background:var(--surface); color:var(--ink); -moz-appearance:textfield; }
+.kyc-qty input::-webkit-outer-spin-button, .kyc-qty input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+.kyc-hint { font-size:12px; color:var(--ink-muted); margin-top:8px; line-height:1.45; }
+.kyc-sumrow { display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); font-size:14px; color:var(--ink-soft); }
+.kyc-sumrow strong { font-size:20px; font-weight:800; color:var(--ink); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.kyc-sumrow--ky strong { color:var(--primary); }
+.kyc-sumbonus { font-size:12.5px; color:#166534; background:#f0fdf4; border-radius:8px; padding:7px 10px; margin:10px 0 14px; display:none; }
+.kyc-sumlater { font-size:12.5px; color:var(--ink-soft); margin:-4px 0 14px; line-height:1.5; }
+.kyc-cartlink { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:700; color:var(--primary); text-decoration:none; padding:6px 12px; border:2px solid var(--line); border-radius:999px; background:var(--surface); }
+.kyc-cartlink__n { background:var(--primary); color:#fff; border-radius:999px; font-size:11px; padding:1px 7px; }
+.kyc-conf .pay-mode[hidden] { display:none !important; }
+@media (max-width: 860px) { .kyc-conf { grid-template-columns:1fr; } .kyc-conf__sum { position:static; } }
+</style>
+
+<script>
+(function () {
+    var catalog = @json($catalog);
+    var $ = function (id) { return document.getElementById(id); };
+    var q = function (sel) { return document.querySelector(sel); };
+    var state = { cardId: @json($selectedId), mode: 'single', n: null, qty: 1 };
+    var MAXQ = {{ \App\Services\KyCardOrderService::MAX_PER_LINE }};
+
+    function eur(cents) { return (cents / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function card() { return catalog.filter(function (c) { return c.id === state.cardId; })[0]; }
+    function set(f, t) { document.querySelectorAll('[data-f="' + f + '"]').forEach(function (e) { e.textContent = t; }); }
+
+    function render() {
+        var c = card(); if (!c) return;
+        var rec = c.recurring, ins = c.installments;
+
+        // modalità disponibili per questo taglio
+        $('kyc-mode-recurring').hidden = !rec;
+        $('kyc-mode-installments').hidden = !ins;
+        if (state.mode === 'recurring' && !rec) state.mode = 'single';
+        if (state.mode === 'installments' && !ins) state.mode = 'single';
+        if (ins && (!state.n || !ins.options.some(function (o) { return o.n === state.n; }))) {
+            var big = ins.options.filter(function (o) { return o.n === 12; })[0];
+            state.n = (big || ins.options[ins.options.length - 1]).n;
+        }
+
+        set('single-ky', c.single.ky + ' KY');
+        set('single-label', c.single.label || '—');
+        if (rec) { set('recurring-ky', rec.ky + ' KY'); set('recurring-label', rec.label || '—'); }
+        if (ins) { set('installments-ky', ins.ky + ' KY'); set('installments-label', ins.label || '—'); }
+
+        document.querySelectorAll('#kyc-modes .pay-mode').forEach(function (el) {
+            el.classList.toggle('is-active', el.getAttribute('data-mode') === state.mode);
+            el.querySelector('input').checked = el.getAttribute('data-mode') === state.mode;
+        });
+
+        // rate
+        var nWrap = $('kyc-n-wrap');
+        nWrap.style.display = (state.mode === 'installments' && ins) ? '' : 'none';
+        if (ins) {
+            $('kyc-ns').innerHTML = ins.options.map(function (o) {
+                return '<button type="button" class="pay-n' + (o.n === state.n ? ' is-active' : '') + '" data-n="' + o.n + '">' +
+                    '<span class="pay-n__n"><strong>' + o.n + '</strong> rate</span><span class="pay-n__amt">' + o.amount + ' € / mese</span></button>';
+            }).join('');
+        }
+
+        var single = state.mode === 'single';
+        $('kyc-qty-wrap').style.display = single ? '' : 'none';
+        $('kyc-form-single').style.display = single ? '' : 'none';
+        $('kyc-form-sub').style.display = single ? 'none' : '';
+
+        var pay, ky, bonus = '', later = '', label = 'Paghi';
+        if (single) {
+            var qty = state.qty;
+            pay = eur(c.priceCents * qty) + ' €';
+            ky = eur(c.single.kyCents * qty) + ' KY';
+            if (c.single.label) bonus = '🎁 Cashback ' + c.single.label + ': ' + eur((c.single.kyCents - c.priceCents) * qty) + ' KY in più';
+        } else if (state.mode === 'recurring') {
+            label = 'Paghi ogni mese';
+            pay = c.price + ' €'; ky = rec.ky + ' KY';
+            if (rec.label) bonus = '🎁 Cashback ' + rec.label + ': ' + rec.bonusKy + ' KY in più ogni mese';
+            later = 'Addebito automatico sulla carta ogni mese, fino alla disdetta.';
+            $('kyc-sub-cta').innerHTML = 'Attiva il rinnovo mensile · ' + c.price + ' € →';
+        } else {
+            var o = ins.options.filter(function (x) { return x.n === state.n; })[0];
+            label = 'Paghi oggi';
+            pay = o.amount + ' €'; ky = ins.ky + ' KY subito';
+            if (ins.label) bonus = '🎁 Cashback ' + ins.label + ': ' + ins.bonusKy + ' KY in più';
+            later = 'Poi ' + (state.n - 1) + ' × ' + o.amount + ' € ogni mese. Totale ' + c.price + ' €, nessuna maggiorazione.';
+            $('kyc-sub-cta').innerHTML = 'Paga la 1ª rata di ' + o.amount + ' € →';
+        }
+        $('kyc-sum-label').textContent = label;
+        $('kyc-sum-pay').textContent = pay;
+        $('kyc-sum-ky').textContent = ky;
+        var b = $('kyc-sum-bonus'); b.style.display = bonus ? '' : 'none'; b.textContent = bonus;
+        var l = $('kyc-sum-later'); l.style.display = later ? '' : 'none'; l.textContent = later;
+
+        // form
+        $('kyc-f-card').value = c.id;
+        $('kyc-f-qty').value = state.qty;
+        $('kyc-qty').value = state.qty;
+        var f = $('kyc-form-sub'); f.action = c.subscriptionAction;
+        $('kyc-f-kind').value = single ? '' : state.mode;
+        $('kyc-f-n').value = state.mode === 'installments' ? state.n : '';
+    }
+
+    function clampQty(v) { v = parseInt(v, 10); if (isNaN(v) || v < 1) v = 1; if (v > MAXQ) v = MAXQ; return v; }
+
+    $('kyc-taglio').addEventListener('change', function () { state.cardId = parseInt(this.value, 10); render(); });
+    document.querySelectorAll('#kyc-modes input').forEach(function (r) {
+        r.addEventListener('change', function () { state.mode = r.value; render(); });
+    });
+    $('kyc-ns').addEventListener('click', function (e) {
+        var b = e.target.closest('.pay-n'); if (!b) return;
+        state.n = parseInt(b.getAttribute('data-n'), 10); render();
+    });
+    $('kyc-qty-minus').addEventListener('click', function () { state.qty = clampQty(state.qty - 1); render(); });
+    $('kyc-qty-plus').addEventListener('click', function () { state.qty = clampQty(state.qty + 1); render(); });
+    $('kyc-qty').addEventListener('change', function () { state.qty = clampQty(this.value); render(); });
+
+    render();
+})();
+</script>
 @endif
 
 {{-- ── ULTIMI ACQUISTI ─────────────────────────────────────────────────── --}}

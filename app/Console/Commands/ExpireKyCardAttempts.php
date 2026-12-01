@@ -124,6 +124,19 @@ class ExpireKyCardAttempts extends Command
                     'status'      => 'failed',
                     'admin_notes' => $tentativo->admin_notes ?: $motivo,
                 ]);
+
+                // Card di un ordine del carrello (26/10/2026): un tentativo e'
+                // l'ordine intero, si chiude con tutte le sue card. Vale sempre
+                // la stessa tolleranza: se il pagamento risulta arrivato dopo,
+                // webhook o pagina di esito accreditano lo stesso.
+                if ($tentativo->ky_card_order_id) {
+                    \App\Models\KyCardOrder::whereKey($tentativo->ky_card_order_id)
+                        ->whereNotIn('status', ['completed', 'refunded'])
+                        ->update(['status' => 'failed', 'admin_notes' => $tentativo->admin_notes]);
+                    KyCardPurchase::where('ky_card_order_id', $tentativo->ky_card_order_id)
+                        ->whereNotIn('status', ['completed', 'refunded'])
+                        ->update(['status' => 'failed', 'admin_notes' => $tentativo->admin_notes]);
+                }
             }
 
             $totale += $tentativi->count();

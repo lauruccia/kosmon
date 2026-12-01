@@ -34,14 +34,62 @@ class KyCardController extends PortalController
             ->take(5)
             ->get();
 
-        return view('portal.ky-cards', compact('currentAccount', 'currentUser', 'cards', 'recentPurchases') + [
+        // 26/10/2026: UN prodotto «KYCard» con la tendina dei tagli. Per ogni
+        // taglio si preparano i KY e il bonus di OGNI modalita' (singolo,
+        // rinnovo mensile, rate): il browser li mostra, il calcolo vero resta
+        // sempre sul server (KyCard::kyTotalFor).
+        $stripeReady = (bool) config('services.stripe.secret') && (bool) config('services.stripe.key');
+        $fmt = fn (int $cents) => number_format($cents / 100, 2, ',', '.');
+
+        $catalog = $cards->map(function (KyCard $c) use ($stripeReady, $fmt) {
+            $single = KyCard::MODE_SINGLE;
+            $rows = [
+                'id'          => $c->id,
+                'name'        => $c->name,
+                'priceCents'  => (int) $c->price_eur_cents,
+                'price'       => $fmt((int) $c->price_eur_cents),
+                'single'      => [
+                    'kyCents'  => $c->kyTotalFor($single),
+                    'ky'       => $fmt($c->kyTotalFor($single)),
+                    'bonusKy'  => $fmt($c->kyBonusFor($single)),
+                    'label'    => $c->kyBonusFor($single) > 0 ? $c->bonusLabelFor($single) : '',
+                ],
+                'subscriptionAction' => route('portal.ky-cards.subscription-checkout', $c),
+                'recurring'   => null,
+                'installments' => null,
+            ];
+
+            if ($stripeReady && $c->recurring_enabled) {
+                $rows['recurring'] = [
+                    'ky'      => $fmt($c->kyTotalFor(KyCard::MODE_RECURRING)),
+                    'bonusKy' => $fmt($c->kyBonusFor(KyCard::MODE_RECURRING)),
+                    'label'   => $c->kyBonusFor(KyCard::MODE_RECURRING) > 0 ? $c->bonusLabelFor(KyCard::MODE_RECURRING) : '',
+                ];
+            }
+
+            $options = $stripeReady ? $c->availableInstallmentOptions() : [];
+            if ($options) {
+                $rows['installments'] = [
+                    'ky'      => $fmt($c->kyTotalFor(KyCard::MODE_INSTALLMENTS)),
+                    'bonusKy' => $fmt($c->kyBonusFor(KyCard::MODE_INSTALLMENTS)),
+                    'label'   => $c->kyBonusFor(KyCard::MODE_INSTALLMENTS) > 0 ? $c->bonusLabelFor(KyCard::MODE_INSTALLMENTS) : '',
+                    'options' => array_map(fn (int $n) => ['n' => $n, 'amount' => $fmt(intdiv((int) $c->price_eur_cents, $n))], $options),
+                ];
+            }
+
+            return $rows;
+        })->values();
+
+        $requested  = (int) $request->query('taglio');
+        $selectedId = $cards->contains('id', $requested) ? $requested : $cards->first()?->id;
+
+        return view('portal.ky-cards', compact('currentAccount', 'currentUser', 'cards', 'recentPurchases', 'catalog', 'selectedId') + [
+            'cartCount'  => app(\App\Services\KyCardOrderService::class)->count($currentAccount),
             'pageTitle'  => 'Ricarica KMoney',
             'activeNav'  => 'ky-cards',
             'redirectTo' => $this->redirectTargetFromRequest($request),
         ]);
     }
-
-
 
     // -- Storico acquisti (GET /ricarica/storico) ----------------------------
 
@@ -99,28 +147,18 @@ class KyCardController extends PortalController
 
     // -- Pagina checkout dedicata (GET /ricarica/{kyCard}) ------------------
 
-    public function checkout(Request $request, KyCard $kyCard): View|RedirectResponse
+    public function checkout(Request $request, KyCard $kyCard): RedirectResponse
     {
         abort_unless($kyCard->is_active, 404);
 
-        [$currentAccount, $currentUser] = $this->resolveCurrentContext(
-            $request->user(), $this->requestedCompanyId($request)
-        );
-
-        // 22/10/2026: rate e rinnovo mensile, solo carta e solo se Stripe e'
-        // configurato. Le opzioni dipendono dai flag della card (admin).
-        $stripeReady        = (bool) config('services.stripe.secret') && (bool) config('services.stripe.key');
-        $installmentOptions = $stripeReady ? $kyCard->availableInstallmentOptions() : [];
-        $recurringEnabled   = $stripeReady && (bool) $kyCard->recurring_enabled;
-
-        return view('portal.ky-card-checkout', compact('currentAccount', 'currentUser') + [
-            'installmentOptions' => $installmentOptions,
-            'recurringEnabled'   => $recurringEnabled,
-            'card'       => $kyCard,
-            'pageTitle'  => 'Acquista ' . $kyCard->name,
-            'activeNav'  => 'ky-cards',
-            'redirectTo' => $this->redirectTargetFromRequest($request),
-        ]);
+        // 26/10/2026: la scelta del taglio, della modalita' e del pagamento
+        // sta tutta nella pagina unica /ricarica e nel carrello. I vecchi link
+        // a una singola card (segnalibri, email) arrivano li' con il taglio
+        // gia' selezionato.
+        return redirect()->route('portal.ky-cards.index', array_filter([
+            'taglio'      => $kyCard->id,
+            'redirect_to' => $this->redirectTargetFromRequest($request),
+        ]));
     }
 
     // -- STRIPE: avvia checkout ─────────────────────────────────────────────
@@ -147,7 +185,7 @@ class KyCardController extends PortalController
             'account_id'      => $currentAccount->id,
             'user_id'         => $currentUser->id,
             'price_eur_cents' => $kyCard->price_eur_cents,
-            'ky_amount'       => $kyCard->ky_total,
+            'ky_amount'       => $kyCard->kyTotalFor(\App\Models\KyCard::MODE_SINGLE),
             'status'          => 'pending',
             'payment_method'  => 'stripe',
         ]);
@@ -293,7 +331,7 @@ class KyCardController extends PortalController
             'account_id'      => $currentAccount->id,
             'user_id'         => $currentUser->id,
             'price_eur_cents' => $kyCard->price_eur_cents,
-            'ky_amount'       => $kyCard->ky_total,
+            'ky_amount'       => $kyCard->kyTotalFor(\App\Models\KyCard::MODE_SINGLE),
             'status'          => 'pending',
             'payment_method'  => 'paypal',
         ]);
@@ -311,7 +349,7 @@ class KyCardController extends PortalController
                     'intent'         => 'CAPTURE',
                     'purchase_units' => [[
                         'amount'      => ['currency_code' => 'EUR', 'value' => $amount],
-                        'description' => 'KYCard: ' . $kyCard->name . ' — ' . $kyCard->ky_total . ' KY',
+                        'description' => 'KYCard: ' . $kyCard->name . ' — ' . $kyCard->kyTotalFor(\App\Models\KyCard::MODE_SINGLE) . ' KY',
                         'custom_id'   => $purchase->uuid,
                     ]],
                     'application_context' => [
@@ -412,7 +450,7 @@ class KyCardController extends PortalController
             'account_id'      => $currentAccount->id,
             'user_id'         => $currentUser->id,
             'price_eur_cents' => $kyCard->price_eur_cents,
-            'ky_amount'       => $kyCard->ky_total,
+            'ky_amount'       => $kyCard->kyTotalFor(\App\Models\KyCard::MODE_SINGLE),
             'status'          => 'pending_bank_transfer',
             'payment_method'  => 'bank_transfer',
         ]);
@@ -591,6 +629,19 @@ class KyCardController extends PortalController
                 }
             }
 
+            // Ordine KYCard dal carrello (26/10/2026): un pagamento per N card.
+            // Stessa regola di sopra — a decidere e' sessionMatches(), contro il
+            // TOTALE dell'ordine — poi si accreditano tutte le card, ognuna
+            // idempotente sul suo transfer.
+            $kyOrder = \App\Models\KyCardOrder::where('stripe_checkout_session_id', $session->id)->first();
+            if ($kyOrder && ! $kyOrder->isCompleted() && ! $kyOrder->isRefunded()) {
+                $kyOrder->update(['stripe_payment_intent_id' => $session->payment_intent]);
+
+                if ($verifier->sessionMatches($session, (int) $kyOrder->total_eur_cents, $kyOrder->uuid, 'kycard-order-webhook:' . $kyOrder->uuid)) {
+                    app(\App\Services\KyCardOrderService::class)->creditOrder($kyOrder);
+                }
+            }
+
             // Stesso endpoint webhook condiviso anche per gli upgrade piano
             // (vedi PlanSubscriptionController::stripeCheckout) — un unico
             // endpoint Stripe da configurare per tutto il circuito.
@@ -668,6 +719,21 @@ class KyCardController extends PortalController
 
         $request->validate(['admin_notes' => 'nullable|string|max:500']);
 
+        // Bonifico di un ORDINE (carrello): e' un bonifico solo, quindi si
+        // conferma tutto insieme e si accreditano tutte le card.
+        if ($purchase->ky_card_order_id) {
+            $order = $purchase->order;
+            $order->update([
+                'admin_notes'  => $request->input('admin_notes'),
+                'confirmed_by' => $request->user()->id,
+            ]);
+            app(\App\Services\KyCardOrderService::class)->creditOrder($order);
+            $order->refresh();
+
+            return redirect()->route('admin.ky-cards.pending-transfers')
+                ->with('success', 'Bonifico confermato. ' . ky_format($order->total_ky) . ' KY accreditati su ' . $order->items_count . ' card.');
+        }
+
         $purchase->update([
             'admin_notes'  => $request->input('admin_notes'),
             'confirmed_by' => $request->user()->id,
@@ -687,6 +753,21 @@ class KyCardController extends PortalController
         abort_unless($purchase->isAwaitingBankTransfer(), 422);
 
         $request->validate(['admin_notes' => 'nullable|string|max:500']);
+
+        // Bonifico di un ORDINE: si rifiuta tutto l'ordine, una notifica sola.
+        if ($purchase->ky_card_order_id) {
+            $order = $purchase->order;
+            $note  = $request->input('admin_notes') ?: 'Bonifico non ricevuto o non conforme.';
+            $order->update(['status' => 'failed', 'admin_notes' => $note, 'confirmed_by' => $request->user()->id]);
+            $order->purchases()->whereNotIn('status', ['completed', 'refunded'])
+                ->update(['status' => 'failed', 'admin_notes' => $note, 'confirmed_by' => $request->user()->id]);
+
+            try {
+                $purchase->refresh()->user->notify(new \App\Notifications\KyCardBankTransferRejected($purchase));
+            } catch (\Exception) {}
+
+            return redirect()->route('admin.ky-cards.pending-transfers')->with('success', 'Bonifico rifiutato.');
+        }
 
         $purchase->update([
             'status'       => 'failed',
@@ -771,6 +852,32 @@ class KyCardController extends PortalController
                 $purchase->isCompleted()
                     ? 'Accredito riuscito.'
                     : 'Accredito ancora fallito. Controlla i log.'
+            );
+        }
+
+        // Riga di un ORDINE del carrello: la prova sta sull'ordine (sessione
+        // Stripe / ordine PayPal sul TOTALE), non sulla singola riga.
+        if ($purchase->ky_card_order_id) {
+            $order = $purchase->order;
+            $pagata = match ($order->payment_method) {
+                'stripe' => app(\App\Services\StripeCheckoutVerifier::class)->isPaidFor(
+                    $order->stripe_checkout_session_id, (int) $order->total_eur_cents, $order->uuid, 'kycard-order-retry:' . $order->uuid),
+                'paypal' => app(\App\Services\PayPalOrderVerifier::class)->isCompletedFor(
+                    $order->paypal_order_id, (int) $order->total_eur_cents, $order->uuid, 'kycard-order-retry:' . $order->uuid),
+                default  => true, // bonifico: la prova e' l'estratto conto che l'admin ha davanti
+            };
+
+            if (! $pagata) {
+                return redirect()->route('admin.ky-cards.orders')
+                    ->with('error', 'Il gestore di pagamento non conferma l\'incasso di questo ordine: nessun KY accreditato.');
+            }
+
+            app(\App\Services\KyCardOrderService::class)->creditOrder($order);
+            $purchase->refresh();
+
+            return redirect()->route('admin.ky-cards.orders')->with(
+                $purchase->isCompleted() ? 'success' : 'error',
+                $purchase->isCompleted() ? 'Accredito riuscito.' : 'Accredito ancora fallito. Controlla i log.'
             );
         }
 

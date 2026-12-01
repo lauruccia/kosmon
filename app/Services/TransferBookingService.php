@@ -1129,7 +1129,7 @@ class TransferBookingService
         // Il default globale (200.000 centesimi = 2.000 KY) previene svuotamenti accidentali
         // su conti senza limiti espliciti configurati dall'admin.
         // Viene letto da SystemSetting.default_per_movement_limit, con hard fallback a 200.000.
-        $systemDefaultLimit = \App\Models\SystemSetting::userLimitDefaults()->default_per_movement_limit ?? 200000;
+        $systemDefaultLimit = \App\Models\SystemSetting::userLimitDefaults()->default_per_movement_limit ?? 2500000;
         $singleTransferLimit = $limits['per_movement_limit']
             ?? $account->spending_limit
             ?? $creditLimit?->single_transfer_limit

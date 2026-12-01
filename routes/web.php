@@ -54,6 +54,7 @@ use App\Http\Controllers\StatementController;
 use App\Http\Controllers\TwoFactorController;
 use App\Http\Controllers\StepUpController;
 use App\Http\Controllers\KyCardController;
+use App\Http\Controllers\KyCardCartController;
 use App\Http\Controllers\AgentCodeFeeController;
 use App\Http\Controllers\CompanyAccountFeeController;
 use App\Http\Controllers\RegistrationFeeController;
@@ -926,6 +927,19 @@ Route::middleware(['auth', 'verified', 'twofactor', 'onboarding', 'agent.contrac
     // KYCard — ricarica KMoney (Carta, PayPal, Bonifico)
     Route::get('/ricarica', [KyCardController::class, 'index'])->name('portal.ky-cards.index');
     Route::get('/ricarica/storico', [KyCardController::class, 'storico'])->name('portal.ky-cards.storico');
+    // Carrello e ordine KYCard (26/10/2026): PRIMA di /ricarica/{kyCard}, altrimenti
+    // «carrello» verrebbe letto come l'id di una card.
+    Route::get('/ricarica/carrello', [KyCardCartController::class, 'show'])->name('portal.ky-cart.show');
+    Route::post('/ricarica/carrello/aggiungi', [KyCardCartController::class, 'add'])->name('portal.ky-cart.add')->middleware('throttle:30,1');
+    Route::post('/ricarica/carrello/{kyCard}/quantita', [KyCardCartController::class, 'update'])->name('portal.ky-cart.update')->middleware('throttle:60,1');
+    Route::post('/ricarica/carrello/{kyCard}/rimuovi', [KyCardCartController::class, 'remove'])->name('portal.ky-cart.remove')->middleware('throttle:60,1');
+    Route::post('/ricarica/carrello/carta', [KyCardCartController::class, 'payByCard'])->name('portal.ky-cart.pay-card')->middleware('throttle:10,1');
+    Route::post('/ricarica/carrello/paypal', [KyCardCartController::class, 'paypalCreate'])->name('portal.ky-cart.paypal-create')->middleware('throttle:10,1');
+    Route::post('/ricarica/carrello/bonifico', [KyCardCartController::class, 'payByBankTransfer'])->name('portal.ky-cart.pay-bank')->middleware('throttle:10,1');
+    Route::get('/ricarica/ordine/{order}/esito', [KyCardCartController::class, 'success'])->name('portal.ky-orders.success');
+    Route::get('/ricarica/ordine/{order}/paypal', [KyCardCartController::class, 'paypalCapture'])->name('portal.ky-orders.paypal-capture');
+    Route::get('/ricarica/ordine/{order}/bonifico', [KyCardCartController::class, 'bankTransfer'])->name('portal.ky-orders.bank-transfer');
+    Route::get('/ricarica/ordine/{order}/riapri', [KyCardCartController::class, 'reopen'])->name('portal.ky-orders.reopen');
     Route::get('/ricarica/{kyCard}', [KyCardController::class, 'checkout'])->name('portal.ky-cards.checkout');
     Route::post('/ricarica/{kyCard}/stripe', [KyCardController::class, 'stripeCheckout'])->name('portal.ky-cards.stripe-checkout')->middleware('throttle:10,1');
     Route::post('/ricarica/{kyCard}/abbonamento', [KyCardController::class, 'subscriptionCheckout'])->name('portal.ky-cards.subscription-checkout')->middleware('throttle:10,1');

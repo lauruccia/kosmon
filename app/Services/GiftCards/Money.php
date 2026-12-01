@@ -20,7 +20,7 @@ final class Money
      *
      * @throws InvalidArgumentException se il valore non e' un importo valido
      */
-    public static function scaled(string|int|float|null $value, int $scale = 2): int
+    public static function scaled(string|int|float|null $value, int $scale = 2, bool $allowNegative = false): int
     {
         if ($value === null) {
             throw new InvalidArgumentException('Importo mancante.');
@@ -32,13 +32,15 @@ final class Money
 
         $value = trim((string) $value);
 
-        if (! preg_match('/^(\d{1,12})(?:\.(\d{1,' . $scale . '}))?$/', $value, $m)) {
+        $segno = $allowNegative ? '(-?)' : '()';
+
+        if (! preg_match('/^' . $segno . '(\d{1,12})(?:\.(\d{1,' . $scale . '}))?$/', $value, $m)) {
             throw new InvalidArgumentException('Importo non valido: "' . $value . '".');
         }
 
-        $decimali = str_pad($m[2] ?? '', $scale, '0');
+        $decimali = str_pad($m[3] ?? '', $scale, '0');
 
-        return (int) ($m[1] . $decimali);
+        return (int) ($m[1] . $m[2] . $decimali);
     }
 
     /** Come scaled() ma torna null se il valore e' assente. */

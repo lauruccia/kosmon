@@ -48,12 +48,10 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30'],
-            'fiscal_code' => array_filter([
-                'nullable', 'string', 'max:50',
-                // companies.fiscal_code e' UNIQUE a livello DB: senza questa
-                // regola il duplicato arrivava all'INSERT e finiva in un 500.
-                $holderType === 'company' ? 'unique:companies,fiscal_code' : null,
-            ]),
+            // 26/10/2026: il codice fiscale NON e' piu' un vincolo — la stessa
+            // persona puo' aprire piu' conti (personale + una o piu' aziende).
+            // Resta unica la P.IVA, che identifica l'azienda.
+            'fiscal_code' => ['nullable', 'string', 'max:50'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'company_name' => [Rule::requiredIf($holderType === 'company'), 'nullable', 'string', 'max:160'],
             'vat_number' => ['nullable', 'string', 'max:50', 'unique:companies,vat_number'],
@@ -62,7 +60,6 @@ class AuthController extends Controller
             'become_agent' => ['nullable', 'boolean'],
         ], [
             'email.unique' => 'Questa email è già registrata. Accedi oppure recupera la password.',
-            'fiscal_code.unique' => 'Questo codice fiscale è già registrato. Se hai già un conto, accedi oppure recupera la password.',
             'vat_number.unique' => 'Questa partita IVA è già registrata. Se la tua azienda ha già un conto, accedi oppure recupera la password.',
         ]);
 

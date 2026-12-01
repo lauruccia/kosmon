@@ -193,10 +193,22 @@
                     @foreach(\App\Models\Listing::DELIVERY_TYPES as $typeValue => $typeLabel)
                     <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;">
                         <input type="radio" name="delivery_type" value="{{ $typeValue }}" {{ $deliveryType === $typeValue ? 'checked' : '' }}
-                            onchange="document.getElementById('shipping-cost-field').style.display = this.value === 'spedizione' ? 'block' : 'none';">
+                            onchange="document.getElementById('shipping-cost-field').style.display = this.value === 'spedizione' ? 'block' : 'none'; document.getElementById('pickup-address-note').style.display = this.value === 'ritiro' ? 'block' : 'none';">
                         {{ $typeLabel }}
                     </label>
                     @endforeach
+                </div>
+                @php
+                    $sedeVenditore = ($editingListing?->company ?? $currentAccount?->company)?->pickupAddressLabel();
+                @endphp
+                <div id="pickup-address-note" style="margin-top:10px;font-size:12px;{{ $deliveryType === \App\Models\Listing::DELIVERY_TYPE_RITIRO ? '' : 'display:none;' }}">
+                    @if($sedeVenditore)
+                        <div style="color:var(--text-muted);">I clienti vedranno questo indirizzo di ritiro, preso dal profilo azienda: <strong>{{ $sedeVenditore }}</strong>. Usa la nota qui sotto per orari o istruzioni.</div>
+                    @else
+                        <div style="padding:8px 12px;border-radius:8px;background:#fef3c7;border:1px solid #fde68a;color:#92400e;">
+                            ⚠ Nel profilo azienda manca l'indirizzo: i clienti non sapranno dove ritirare. <a href="{{ route('portal.profile.edit') }}" target="_blank" rel="noopener">Completa il profilo</a>.
+                        </div>
+                    @endif
                 </div>
                 <div id="shipping-cost-field" style="margin-top:10px;{{ $deliveryType === \App\Models\Listing::DELIVERY_TYPE_SPEDIZIONE ? '' : 'display:none;' }}">
                     <label class="field-label" style="font-size:12px;">Costo di spedizione (KY, opzionale)</label>

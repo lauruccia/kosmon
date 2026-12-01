@@ -67,7 +67,8 @@ class GiftCardPublisher
         // Una card a importo variabile non ha un prezzo: la scheda mostra "da"
         // il prezzo dell'importo minimo, e il cliente sceglie l'importo.
         if ($product->value_is_variable) {
-            if ((int) $product->variable_min_cents <= 0 || (int) $product->variable_max_cents < (int) $product->variable_min_cents) {
+            if ((int) $product->variable_min_cents <= 0
+                || (int) $product->variable_max_cents < GiftCardPricing::effectiveMinCents((int) $product->variable_min_cents)) {
                 throw new RuntimeException('Il fornitore ha indicato un intervallo di importi non valido per questa card.');
             }
         }
@@ -233,7 +234,7 @@ class GiftCardPublisher
     private function prezzoScheda(GiftCardProduct $product): int
     {
         if ($product->value_is_variable) {
-            return $product->variable_min_cents ? GiftCardPricing::kyPriceCents((int) $product->variable_min_cents) : 0;
+            return $product->variable_min_cents ? GiftCardPricing::kyPriceCents(GiftCardPricing::effectiveMinCents((int) $product->variable_min_cents)) : 0;
         }
 
         return (int) $product->ky_price_cents;
@@ -255,7 +256,7 @@ class GiftCardPublisher
             throw new RuntimeException("L'azienda venditrice delle card (id {$id}) non esiste.");
         }
 
-        if (! $azienda->primaryBusinessAccount()) {
+        if (! GiftCardSeller::contoIncasso($azienda)) {
             throw new RuntimeException('L\'azienda venditrice non ha un conto business principale: non potrebbe incassare.');
         }
 

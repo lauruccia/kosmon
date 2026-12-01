@@ -696,7 +696,8 @@ class GiftCardPurchaseService
             }
 
             $azienda      = Company::query()->find(config('giftcards.seller_company_id'));
-            $destinatario = $azienda?->primaryBusinessAccount()?->ownerUser;
+            $destinatario = ($azienda ? GiftCardSeller::contoIncasso($azienda) : null)?->ownerUser
+                ?? ($azienda ? User::query()->where('company_id', $azienda->id)->where('is_active', true)->orderBy('id')->first() : null);
 
             if (! $destinatario || ! $destinatario->email) {
                 return;
@@ -870,7 +871,7 @@ class GiftCardPurchaseService
             ];
         }
 
-        $min  = (int) $product->variable_min_cents;
+        $min  = GiftCardPricing::effectiveMinCents((int) $product->variable_min_cents);
         $max  = (int) $product->variable_max_cents;
         $step = max(1, (int) config('giftcards.variable_step_cents', 100));
 

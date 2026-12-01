@@ -17,6 +17,7 @@ use App\Services\MlmRankEngine;
 use App\Services\MlmTreeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -173,7 +174,7 @@ class MlmPortalController extends Controller
             'email'     => ['required', 'email', 'unique:users,email'],
             'phone'     => ['nullable', 'string', 'max:30'],
             'sponsor_id' => ['nullable', 'integer'],
-            'fiscal_code' => ['required', 'string', 'max:16', 'regex:/^[A-Za-z0-9]{16}$/', 'unique:users,fiscal_code'],
+            'fiscal_code' => ['required', 'string', 'max:16', 'regex:/^[A-Za-z0-9]{16}$/', Rule::unique('users', 'fiscal_code')->where(fn ($q) => $q->where('mlm_role', 'agente')->orWhere('mlm_agent_request_status', 'approved'))],
             'birth_date'  => ['required', 'date', 'before_or_equal:' . $minBirthDate],
             'birth_place' => ['required', 'string', 'max:100'],
             'residence_address'  => ['required', 'string', 'max:190'],
@@ -182,7 +183,7 @@ class MlmPortalController extends Controller
             'residence_province' => ['required', 'string', 'size:2'],
         ], [
             'fiscal_code.regex'         => 'Il codice fiscale deve essere di 16 caratteri alfanumerici.',
-            'fiscal_code.unique'        => 'Questo codice fiscale risulta già registrato su KMoney.',
+            'fiscal_code.unique'        => 'Questo codice fiscale risulta già registrato come incaricato di vendita.',
             'birth_date.before_or_equal' => 'Il nuovo incaricato deve avere almeno 18 anni (requisito di legge, art. 6 delle Condizioni Generali).',
         ], [
             'name' => 'nome e cognome', 'email' => 'email', 'phone' => 'telefono', 'sponsor_id' => 'sponsor',

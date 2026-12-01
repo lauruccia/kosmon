@@ -197,6 +197,40 @@ class Company extends Model
         return $this->latitude !== null && $this->longitude !== null;
     }
 
+    /**
+     * Indirizzo dell'azienda come lo vede il cliente che deve ritirare un
+     * prodotto ("via e civico, citta'"). Null se il profilo non ha ne'
+     * indirizzo ne' citta'. E' lo stesso indirizzo gia' pubblico nella
+     * directory aziende.
+     */
+    public function pickupAddressLabel(): ?string
+    {
+        $parti = array_filter([
+            trim((string) $this->address),
+            trim((string) $this->city),
+        ], static fn (string $p): bool => $p !== '');
+
+        return $parti ? implode(', ', $parti) : null;
+    }
+
+    /**
+     * Link "Apri su mappa". Solo se c'e' un indirizzo vero: con la sola
+     * citta' la mappa non direbbe nulla di utile. Usa le coordinate quando
+     * ci sono, altrimenti cerca il testo dell'indirizzo.
+     */
+    public function mapsUrl(): ?string
+    {
+        if (trim((string) $this->address) === '') {
+            return null;
+        }
+
+        $query = $this->hasCoordinates()
+            ? $this->latitude . ',' . $this->longitude
+            : rawurlencode((string) $this->pickupAddressLabel());
+
+        return 'https://www.google.com/maps/search/?api=1&query=' . $query;
+    }
+
     public function plan(): BelongsTo
     {
         return $this->belongsTo(Plan::class);

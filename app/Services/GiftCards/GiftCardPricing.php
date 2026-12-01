@@ -28,4 +28,24 @@ class GiftCardPricing
 
         return intdiv($numeratore + intdiv($denominatore, 2), $denominatore);
     }
+
+    /**
+     * Importo minimo che il cliente puo' davvero scegliere su una card a
+     * importo variabile: il minimo del fornitore (anche 0,01 euro), alzato
+     * fino al primo importo che rispetta il passo e il prezzo minimo dello
+     * shop in KY. Senza questo una card "da 0,01" non si potrebbe pubblicare.
+     */
+    public static function effectiveMinCents(int $providerMinCents): int
+    {
+        $passo  = max(1, (int) config('giftcards.variable_step_cents', 100));
+        $minKy  = (int) config('kmoney.shop.min_price_ky', 100);
+        $importo = max(1, $providerMinCents);
+        $importo = (int) (ceil($importo / $passo) * $passo);
+
+        for ($i = 0; $i < 10000 && self::kyPriceCents($importo) < $minKy; $i++) {
+            $importo += $passo;
+        }
+
+        return $importo;
+    }
 }

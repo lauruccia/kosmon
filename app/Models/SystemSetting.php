@@ -768,7 +768,7 @@ HTML;
                 'default_negative_balance_limit'    => null,
                 'default_daily_transaction_limit'   => null,
                 'default_monthly_transaction_limit' => null,
-                'default_per_movement_limit'        => 200000, // 2.000 KY — hard fallback sicuro
+                'default_per_movement_limit'        => 2500000, // 25.000 KY — hard fallback sicuro
                 'payment_confirm_totp_threshold'    => null,
                 'payment_pin_threshold'             => null,
                 'welcome_bonus_amount'              => 0, // centesimi; 0 = disabilitato

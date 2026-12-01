@@ -58,7 +58,7 @@
 
 {{-- Selezione manuale per l'export CSV (formato WooCommerce). I checkbox stanno dentro le schede e puntano a questo
      form con l'attributo form="csv-sel": le schede hanno gia' i loro form, e i form non si annidano. --}}
-<form id="csv-sel" method="POST" action="{{ url('/shop/i-miei-prodotti/csv/esporta') }}" style="display:none;">@csrf</form>
+<form id="csv-sel" method="POST" action="{{ route('portal.shop.csv.export-selected') }}" style="display:none;">@csrf</form>
 @if($listings->count() > 0)
 <div style="margin-top:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
     <label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" id="csv-all"> Seleziona tutti in questa pagina</label>

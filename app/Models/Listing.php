@@ -672,6 +672,15 @@ class Listing extends Model
     }
 
     /**
+     * Prodotto da ritirare presso la sede del venditore: la scheda e la
+     * cassa mostrano l'indirizzo dell'azienda (Company::pickupAddressLabel()).
+     */
+    public function isPickup(): bool
+    {
+        return $this->delivery_type === self::DELIVERY_TYPE_RITIRO;
+    }
+
+    /**
      * Quota KY del costo di spedizione (per unità), con la STESSA percentuale
      * di mix KY/EUR del prodotto — scelta esplicita di Laura (2026-07-29): il
      * costo di spedizione non è "sempre KY" né "sempre EUR", segue il mix del

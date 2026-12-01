@@ -168,6 +168,9 @@
                             <br>
                             <span class="subtle" style="font-size:12px;">
                                 {{ $riga->listing->delivery_type_label }}
+                                @if($riga->listing->isPickup() && $riga->listing->company?->pickupAddressLabel())
+                                    — {{ $riga->listing->company->pickupAddressLabel() }}
+                                @endif
                             </span>
                         </span>
                         <span style="white-space:nowrap;color:var(--ink);font-weight:600;">{{ ky_format($riga->totaleKy()) }} KY</span>

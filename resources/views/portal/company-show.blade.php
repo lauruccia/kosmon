@@ -326,7 +326,7 @@
     @endif
 
     {{-- ── CTA acquisto B2B ── --}}
-    @if($activeListings->isNotEmpty() && auth()->id() && auth()->user()->id !== ($company->ownerUser?->id ?? null))
+    @if($activeListings->isNotEmpty() && $payeeAccount && $payeeAccount->id !== $currentAccount->id)
     <div style="background:linear-gradient(135deg,#ede9fe,#e0f2fe);border:1.5px solid rgba(99,102,241,.2);border-radius:14px;padding:20px 24px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
         <div style="font-size:32px;">🤝</div>
         <div style="flex:1;min-width:200px;">
@@ -334,7 +334,7 @@
             <div style="font-size:13px;color:var(--ink-soft);">Usa i KY del tuo portafoglio per acquistare direttamente i prodotti o invia una richiesta di pagamento.</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a href="{{ route('portal.invia') }}?to={{ $account->id }}" class="cta">Invia pagamento</a>
+            <a href="{{ route('portal.invia') }}?to={{ $payeeAccount->id }}" class="cta">Invia pagamento</a>
             <a href="{{ route('portal.shop') }}?company={{ $company->id }}" class="cta secondary">Vai allo shop</a>
         </div>
     </div>

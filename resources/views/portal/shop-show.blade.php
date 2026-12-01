@@ -108,6 +108,22 @@
                     Costo di spedizione: <strong>{{ ky_format($listing->shipping_cost) }} KY</strong>
                 </div>
                 @endif
+                @if($listing->isPickup())
+                    @php
+                        $sedeRitiro = $listing->company?->pickupAddressLabel();
+                        $mappaRitiro = $listing->company?->mapsUrl();
+                    @endphp
+                    <div style="margin-top:6px;font-size:13px;">
+                        @if($sedeRitiro)
+                            📍 Ritiro presso: <strong>{{ $sedeRitiro }}</strong>
+                            @if($mappaRitiro)
+                                <a href="{{ $mappaRitiro }}" target="_blank" rel="noopener" style="margin-left:6px;white-space:nowrap;">Apri su mappa →</a>
+                            @endif
+                        @else
+                            <span style="color:var(--ink-soft);">L'indirizzo di ritiro non è indicato: contatta il venditore prima di acquistare.</span>
+                        @endif
+                    </div>
+                @endif
             </div>
 
             @if($listing->expires_at)
@@ -287,7 +303,7 @@
         $eGiftCard    = $listing->isGiftCard();
         $gcProdotto   = $eGiftCard ? $listing->giftCardProduct : null;
         $eGiftCardVar = (bool) $gcProdotto?->value_is_variable;
-        $gcMinEuro    = $eGiftCardVar ? intdiv((int) $gcProdotto->variable_min_cents, 100) : null;
+        $gcMinEuro    = $eGiftCardVar ? intdiv(\App\Services\GiftCards\GiftCardPricing::effectiveMinCents((int) $gcProdotto->variable_min_cents), 100) : null;
         $gcMaxEuro    = $eGiftCardVar ? intdiv((int) $gcProdotto->variable_max_cents, 100) : null;
         $gcUnoAUno    = (string) config('giftcards.pricing.ky_per_eur') === '1.000'
             && (string) config('giftcards.pricing.margin_percent') === '0.00';

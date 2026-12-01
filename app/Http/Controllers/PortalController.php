@@ -661,6 +661,7 @@ class PortalController extends Controller
             'currentUser'        => $currentUser,
             'company'            => $company,
             'effectiveKyPct'     => $company->effectiveAcceptedKyPercentage(),
+            'payeeAccount'       => $company->primaryBusinessAccount(),
             'activeListings'     => $activeListings,
             'activeAnnouncements'=> $activeAnnouncements,
             'totalVolume'        => (int) $totalVolume,

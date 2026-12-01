@@ -75,12 +75,12 @@ class ShoppyDriver implements GiftCardDriver
 
         try {
             return new ProviderBalance(
-                euroAvailableCents:   Money::scaled($d['euro_balance']['available'] ?? null),
-                euroReservedCents:    Money::scaled($d['euro_balance']['reserved'] ?? '0.00'),
-                euroAccountingCents:  Money::scaled($d['euro_balance']['accounting'] ?? null),
-                rewardAvailableCents: Money::scaled($d['reward_balance']['available'] ?? '0.00'),
-                rewardReservedCents:  Money::scaled($d['reward_balance']['reserved'] ?? '0.00'),
-                rewardAccountingCents: Money::scaled($d['reward_balance']['accounting'] ?? '0.00'),
+                euroAvailableCents:   Money::scaled($d['euro_balance']['available'] ?? null, 2, true),
+                euroReservedCents:    Money::scaled($d['euro_balance']['reserved'] ?? '0.00', 2, true),
+                euroAccountingCents:  Money::scaled($d['euro_balance']['accounting'] ?? null, 2, true),
+                rewardAvailableCents: Money::scaled($d['reward_balance']['available'] ?? '0.00', 2, true),
+                rewardReservedCents:  Money::scaled($d['reward_balance']['reserved'] ?? '0.00', 2, true),
+                rewardAccountingCents: Money::scaled($d['reward_balance']['accounting'] ?? '0.00', 2, true),
                 company: isset($d['company']) ? (string) $d['company'] : null,
                 plan:    isset($d['membership_plan']) ? (string) $d['membership_plan'] : null,
             );

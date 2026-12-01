@@ -90,7 +90,7 @@ class MlmAgentContractController extends Controller
 
         $validated = $request->validate([
             'phone'              => ['nullable', 'string', 'max:30'],
-            'fiscal_code'        => ['required', 'string', 'size:16', 'regex:/^[A-Za-z0-9]{16}$/', Rule::unique('users', 'fiscal_code')->ignore($user->id)],
+            'fiscal_code'        => ['required', 'string', 'size:16', 'regex:/^[A-Za-z0-9]{16}$/', Rule::unique('users', 'fiscal_code')->where(fn ($q) => $q->where('mlm_role', 'agente')->orWhere('mlm_agent_request_status', 'approved'))->ignore($user->id)],
             'birth_date'         => ['required', 'date', 'before_or_equal:' . $minBirthDate],
             'birth_place'        => ['required', 'string', 'max:100'],
             'residence_address'  => ['required', 'string', 'max:190'],
@@ -100,7 +100,7 @@ class MlmAgentContractController extends Controller
         ], [
             'fiscal_code.size'           => 'Il codice fiscale deve essere di 16 caratteri alfanumerici.',
             'fiscal_code.regex'          => 'Il codice fiscale deve essere di 16 caratteri alfanumerici.',
-            'fiscal_code.unique'         => 'Questo codice fiscale risulta già registrato su KMoney.',
+            'fiscal_code.unique'         => 'Questo codice fiscale risulta già registrato come incaricato di vendita.',
             'birth_date.before_or_equal' => 'Per diventare incaricato di vendita devi avere almeno 18 anni (art. 6 delle Condizioni Generali).',
             'residence_province.size'    => 'Indica la provincia con la sigla di 2 lettere (es. RM).',
             'residence_province.alpha'   => 'Indica la provincia con la sigla di 2 lettere (es. RM).',

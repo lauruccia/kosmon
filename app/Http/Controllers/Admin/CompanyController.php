@@ -340,7 +340,7 @@ class CompanyController extends Controller
             'context'       => ['reason' => $data['suspension_reason'] ?? null],
         ]);
 
-        return redirect()->route('admin.company.show', $company)
+        return redirect()->route('admin.companies.show', $company)
             ->with('success', 'Azienda sospesa.');
     }
 
@@ -360,7 +360,7 @@ class CompanyController extends Controller
             'context'        => [],
         ]);
 
-        return redirect()->route('admin.company.show', $company)
+        return redirect()->route('admin.companies.show', $company)
             ->with('success', 'Sospensione rimossa. Azienda riattivata.');
     }
 

@@ -49,12 +49,18 @@ use Illuminate\Support\Str;
  */
 class KyCard extends Model
 {
+    /** Modalita' d'acquisto: ognuna puo' avere un bonus diverso (26/10/2026). */
+    public const MODE_SINGLE       = 'single';
+    public const MODE_RECURRING    = 'recurring';
+    public const MODE_INSTALLMENTS = 'installments';
+
     protected $fillable = [
         'uuid', 'name', 'description',
         'price_eur_cents', 'bonus_type', 'ky_base_amount', 'bonus_value',
         'mlm_points', 'mlm_points_duration_days',
         'is_active', 'stripe_price_id', 'sort_order',
         'installments_enabled', 'installment_options', 'recurring_enabled',
+        'single_bonus_value',
     ];
 
     protected $casts = [
@@ -64,6 +70,8 @@ class KyCard extends Model
         'installment_options'  => 'array',
         'recurring_enabled'    => 'boolean',
         'bonus_value' => 'decimal:2',
+        // 26/10/2026: % di KY in piu' per l'acquisto SINGOLO (NULL = vale `bonus_value`).
+        'single_bonus_value' => 'decimal:2',
         // Punti MLM maturati dall'agente diretto all'acquisto della card
         // (2026-07-22): i tagli di ricarica sono le card reali.
         'mlm_points'  => 'float',
@@ -140,6 +148,51 @@ class KyCard extends Model
         }
         // percentage
         return (int) round($this->ky_base_amount * (1 + $this->bonus_value / 100));
+    }
+
+    /**
+     * KY che il cliente riceve PER MODALITA' D'ACQUISTO (26/10/2026).
+     *
+     * - singolo:            base + `single_bonus_value` % (se l'admin l'ha
+     *                       impostato; altrimenti vale il bonus di sempre);
+     * - rinnovo mensile e rate: il bonus di sempre (`bonus_value`), cioe'
+     *                       `ky_total`. Invariato: gli abbonamenti partiti
+     *                       prima di oggi non cambiano di una virgola.
+     *
+     * Il prezzo in euro NON dipende dalla modalita': la card da 120 € costa
+     * sempre 120 €, cambiano solo i KY che arrivano.
+     */
+    public function kyTotalFor(string $mode): int
+    {
+        if ($mode === self::MODE_SINGLE && $this->single_bonus_value !== null) {
+            return (int) round($this->ky_base_amount * (1 + (float) $this->single_bonus_value / 100));
+        }
+
+        return $this->ky_total;
+    }
+
+    /** KY di bonus (totale - base) per modalita'. */
+    public function kyBonusFor(string $mode): int
+    {
+        return $this->kyTotalFor($mode) - (int) $this->ky_base_amount;
+    }
+
+    /** Percentuale di bonus effettiva per modalita' (es. 10.0), 0 se la card ha un bonus fisso a 0. */
+    public function bonusPercentFor(string $mode): float
+    {
+        if ($this->ky_base_amount <= 0) {
+            return 0.0;
+        }
+
+        return round($this->kyBonusFor($mode) / $this->ky_base_amount * 100, 2);
+    }
+
+    /** Etichetta del bonus per modalita', es. "+10%". */
+    public function bonusLabelFor(string $mode): string
+    {
+        $pct = $this->bonusPercentFor($mode);
+
+        return '+' . rtrim(rtrim(number_format($pct, 2, ',', ''), '0'), ',') . '%';
     }
 
     /** KY bonus (differenza tra totale e base) */

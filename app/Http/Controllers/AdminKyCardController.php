@@ -186,6 +186,8 @@ class AdminKyCardController extends Controller
             'bonus_type'       => 'required|in:fixed,percentage',
             'ky_base_amount'   => 'required|numeric|min:0.01|max:999999',
             'bonus_value'      => 'required|numeric|min:0',
+            // Cashback % dell'acquisto singolo (26/10/2026): vuoto = vale `bonus_value`.
+            'single_bonus_value' => 'nullable|numeric|min:0|max:1000',
             'stripe_price_id'  => 'nullable|string|max:100',
             'sort_order'       => 'nullable|integer|min:0',
             'is_active'        => 'nullable|boolean',
@@ -237,6 +239,9 @@ class AdminKyCardController extends Controller
             'bonus_type'      => $raw['bonus_type'],
             'ky_base_amount'  => (int) round($raw['ky_base_amount'] * 100),
             'bonus_value'     => $bonusValueCents,
+            'single_bonus_value' => isset($raw['single_bonus_value']) && $raw['single_bonus_value'] !== ''
+                ? round((float) $raw['single_bonus_value'], 2)
+                : null,
             'stripe_price_id' => $raw['stripe_price_id'] ?? null,
             'sort_order'      => (int) ($raw['sort_order'] ?? 0),
             'is_active'       => (bool) ($raw['is_active'] ?? true),

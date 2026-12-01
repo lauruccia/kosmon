@@ -65,6 +65,7 @@ class KyCardPurchase extends Model
         'paypal_order_id', 'admin_notes', 'confirmed_by',
         'transfer_id', 'completed_at',
         'ky_card_subscription_id', 'installment_no', 'stripe_invoice_id',
+        'ky_card_order_id',
     ];
 
     protected $casts = [
@@ -87,6 +88,7 @@ class KyCardPurchase extends Model
     public function user(): BelongsTo     { return $this->belongsTo(User::class); }
     public function transfer(): BelongsTo { return $this->belongsTo(Transfer::class); }
     public function subscription(): BelongsTo { return $this->belongsTo(KyCardSubscription::class, 'ky_card_subscription_id'); }
+    public function order(): BelongsTo        { return $this->belongsTo(KyCardOrder::class, 'ky_card_order_id'); }
 
     // ── Scope ──────────────────────────────────────────────────────────────
 
@@ -109,7 +111,14 @@ class KyCardPurchase extends Model
     public function scopeAwaitingBankTransfer($query)
     {
         return $query->where('payment_method', 'bank_transfer')
-                     ->whereIn('status', ['pending_bank_transfer', 'pending']);
+                     ->whereIn('status', ['pending_bank_transfer', 'pending'])
+                     // 26/10/2026: un ordine con piu' card e' UN bonifico, quindi
+                     // compare UNA volta (la sua prima card): confermarla o
+                     // rifiutarla vale per tutto l'ordine (KyCardController).
+                     ->where(function ($q) {
+                         $q->whereNull('ky_card_order_id')
+                           ->orWhereRaw('ky_card_purchases.id = (select min(p2.id) from ky_card_purchases as p2 where p2.ky_card_order_id = ky_card_purchases.ky_card_order_id)');
+                     });
     }
 
     // ── Helper ─────────────────────────────────────────────────────────────

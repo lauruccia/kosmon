@@ -63,7 +63,7 @@
             {{-- Riga 3: Tipo cashback + Valore bonus --}}
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 20px;margin-bottom:12px;">
                 <div>
-                    <label style="font-size:12px;font-weight:600;color:var(--ink-soft);display:block;margin-bottom:6px;">Tipo cashback *</label>
+                    <label style="font-size:12px;font-weight:600;color:var(--ink-soft);display:block;margin-bottom:6px;">Tipo cashback · rinnovo e rate *</label>
                     <div style="display:flex;gap:8px;">
                         <label style="display:flex;align-items:center;gap:5px;cursor:pointer;padding:7px 12px;border:2px solid {{ old('bonus_type', $card->bonus_type ?? 'fixed') === 'fixed' ? '#16a34a' : '#e2e8f0' }};border-radius:8px;font-size:13px;flex:1;"
                                id="label-fixed">
@@ -100,6 +100,22 @@
                                class="form-control" required oninput="updatePreview()">
                         <span id="bonus-unit" style="font-size:13px;font-weight:700;color:var(--ink-muted);white-space:nowrap;">KY extra</span>
                     </div>
+                </div>
+            </div>
+
+            {{-- Riga 3b: bonus per ACQUISTO SINGOLO (26/10/2026) --}}
+            <div style="margin-bottom:12px;">
+                <label class="form-label" for="single_bonus_value" style="margin-bottom:4px;">Cashback acquisto singolo <span style="font-weight:400;color:var(--ink-muted);">(%, opzionale)</span></label>
+                <div style="display:flex;align-items:center;gap:8px;max-width:240px;">
+                    <input type="number" name="single_bonus_value" id="single_bonus_value"
+                           value="{{ old('single_bonus_value', $card->single_bonus_value !== null ? rtrim(rtrim(number_format((float) $card->single_bonus_value, 2, '.', ''), '0'), '.') : '') }}"
+                           placeholder="es. 10" step="0.01" min="0" max="1000" class="form-control">
+                    <span style="font-size:13px;font-weight:700;color:var(--ink-muted);">%</span>
+                </div>
+                <div style="font-size:11.5px;color:var(--ink-muted);margin-top:4px;">
+                    I KY in più quando il cliente la compra <strong>una volta sola</strong> (anche più card insieme dal carrello).
+                    Il cashback qui sopra vale invece per <strong>rinnovo mensile e rate</strong>.
+                    Lascia vuoto se l'acquisto singolo deve dare lo stesso cashback.
                 </div>
             </div>
 
