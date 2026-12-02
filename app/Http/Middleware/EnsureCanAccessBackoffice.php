@@ -90,6 +90,16 @@ class EnsureCanAccessBackoffice
         ],
     ];
 
+    /**
+     * Rotte aperte a QUALUNQUE operatore di backoffice, anche ristretto: servono
+     * solo a leggere le proprie notifiche (la campanella), mai dati altrui.
+     */
+    private const ALWAYS_ALLOWED_ROUTES = [
+        'admin.notifications.index',
+        'admin.notifications.read',
+        'admin.notifications.read-all',
+    ];
+
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
@@ -113,6 +123,10 @@ class EnsureCanAccessBackoffice
     {
         if ($routeName === null) {
             return false;
+        }
+
+        if (in_array($routeName, self::ALWAYS_ALLOWED_ROUTES, true)) {
+            return true;
         }
 
         foreach (self::ALLOWED_ROUTES_BY_PERMISSION as $permission => $routeNames) {

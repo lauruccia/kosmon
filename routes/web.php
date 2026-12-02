@@ -39,6 +39,7 @@ use App\Http\Controllers\PaymentLinkController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\PaymentRequestController;
 use App\Http\Controllers\KycController;
+use App\Http\Controllers\AdminNotificationController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\ListingController;
 use App\Http\Controllers\OrderController;
@@ -1221,6 +1222,12 @@ Route::get('/admin/contratto/firme/{signature}/pdf', [AdminContractController::c
 
     Route::get('/admin/limits', [CreditLimitController::class, 'limits'])->name('admin.limits.index')->middleware('backoffice');
     Route::post('/admin/limits', [CreditLimitController::class, 'updateLimitDefaults'])->name('admin.limits.update')->middleware('backoffice');
+
+    // Campanella notifiche del backoffice (02/12/2026): le rotte sono sempre
+    // ammesse a qualunque operatore di backoffice, vedi EnsureCanAccessBackoffice.
+    Route::get('/admin/notifiche', [AdminNotificationController::class, 'index'])->name('admin.notifications.index')->middleware('backoffice');
+    Route::post('/admin/notifiche/letti-tutti', [AdminNotificationController::class, 'markAllRead'])->name('admin.notifications.read-all')->middleware('backoffice');
+    Route::post('/admin/notifiche/{id}/letto', [AdminNotificationController::class, 'markRead'])->name('admin.notifications.read')->middleware('backoffice');
 
     Route::get('/admin/kyc', [KycController::class, 'adminIndex'])->name('admin.kyc.index')->middleware('backoffice');
     Route::get('/admin/kyc/{company}', [KycController::class, 'adminShow'])->name('admin.kyc.show')->middleware('backoffice');

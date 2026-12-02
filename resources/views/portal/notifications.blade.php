@@ -105,7 +105,7 @@
         @endif
     </div>
     @if ($unread > 0)
-        <form method="POST" action="{{ route('portal.notifications.read-all') }}">
+        <form method="POST" action="{{ route($readAllRouteName ?? 'portal.notifications.read-all') }}">
             @csrf
             <button type="submit" class="cta secondary" style="font-size:12.5px;min-height:32px;padding:0 14px;">
                 Segna tutte come lette
@@ -128,7 +128,7 @@
                 $isUnread = is_null($notif->read_at);
                 $link    = $data['link'] ?? '#';
             @endphp
-            <form method="POST" action="{{ route('portal.notifications.read', $notif->id) }}" style="display:contents;">
+            <form method="POST" action="{{ route($readRouteName ?? 'portal.notifications.read', $notif->id) }}" style="display:contents;">
                 @csrf
                 <button type="submit" class="notif-item {{ $isUnread ? 'unread' : '' }}" style="text-align:left;width:100%;cursor:pointer;border-width:1px {{ $isUnread ? 'border-l-[3px]' : '' }};">
                     <div class="notif-icon">{{ $data['icon'] ?? '🔔' }}</div>

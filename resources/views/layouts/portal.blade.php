@@ -1827,6 +1827,18 @@
                             <div class="sidebar-nav-group">
                                 <a class="sidebar-sublink {{ ($activeNav ?? '') === 'companies' ? 'active' : '' }}" href="{{ route('admin.companies.index') }}"><span class="subnav-icon">DR</span><span>Directory</span></a>
                             </div>
+                            {{-- KYC da verificare (02/12/2026): prima c'era solo la tile in
+                                 dashboard, quindi chi non apriva la bacheca non la vedeva mai. --}}
+                            @if($isFullBackoffice || $authUser?->hasPermission('companies.read'))
+                            <a data-ag="aziende" data-ao="1" class="sidebar-link {{ ($activeNav ?? '') === 'kyc' ? 'active' : '' }}" href="{{ route('admin.kyc.index') }}">
+                                <span class="nav-icon">KC</span>
+                                <span>KYC da verificare</span>
+                                @php $kycSidebarPending = \App\Models\Company::where('kyc_status', 'under_review')->count(); @endphp
+                                @if($kycSidebarPending > 0)
+                                <span style="margin-left:auto;background:#ef4444;color:#fff;border-radius:999px;padding:1px 7px;font-size:10px;font-weight:700;">{{ $kycSidebarPending }}</span>
+                                @endif
+                            </a>
+                            @endif
                             <a data-ag="aziende" data-ao="2" class="sidebar-link {{ in_array($activeNav ?? '', ['admin-listings', 'admin-listing-orders', 'admin-listing-categories', 'admin-listing-offers']) ? 'active' : '' }}" href="{{ route('admin.listings.index') }}"><span class="nav-icon">🛒</span><span>Shop</span></a>
                             <div class="sidebar-nav-group">
                                 <a class="sidebar-sublink {{ ($activeNav ?? '') === 'admin-listings' ? 'active' : '' }}" href="{{ route('admin.listings.index') }}"><span class="subnav-icon">MD</span><span>Moderazione</span></a>
@@ -2444,15 +2456,16 @@
                         <span class="notif-badge" data-carrello-conteggio data-breve {{ ($cartCount ?? 0) < 1 ? 'hidden' : '' }}>{{ ($cartCount ?? 0) > 9 ? '9+' : ($cartCount ?? 0) }}</span>
                     </a>
                     @endif
-                    @if (!$isBackoffice)
+                    {{-- Campanella: visibile a tutti. Il backoffice ha la sua pagina
+                         (/admin/notifiche) perche' /notifiche rimanda gli admin alla
+                         dashboard (02/12/2026). --}}
                     @php $unreadCount = auth()->user()?->unreadNotifications()->count() ?? 0; @endphp
-                    <a href="{{ route('portal.notifications') }}" class="notif-bell" title="Notifiche">
+                    <a href="{{ $isBackoffice ? route('admin.notifications.index') : route('portal.notifications') }}" class="notif-bell" title="Notifiche">
                         🔔
                         @if ($unreadCount > 0)
                             <span class="notif-badge">{{ $unreadCount > 9 ? '9+' : $unreadCount }}</span>
                         @endif
                     </a>
-                    @endif
                     <button class="theme-toggle" id="km-theme-btn" onclick="toggleTheme()" title="Cambia tema">🌙</button>
                     @if ($switchableAccounts->count() > 1)
                     <div class="account-switcher-wrap">
