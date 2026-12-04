@@ -1752,6 +1752,9 @@
             .topbar-tools { gap: 6px !important; }
         }
     </style>
+    @if(auth()->user()?->canAccessBackoffice())
+        @include('partials.admin-navigation-styles')
+    @endif
     @stack('head')
     <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.min.css" rel="stylesheet">
     <style>
@@ -1768,7 +1771,7 @@
         [data-theme="dark"] .ts-dropdown .option { color: #e2e8f0; }
     </style>
 </head>
-<body class="{{ !(auth()->user()?->canAccessBackoffice()) ? 'has-bottom-nav' : '' }}">
+<body class="{{ !(auth()->user()?->canAccessBackoffice()) ? 'has-bottom-nav' : 'admin-backoffice' }}">
     @php
         $authUser = auth()->user();
         $viewer = $currentUser ?? $authUser;
@@ -3104,66 +3107,9 @@
             })();
         })();
 
-        /* ── Menu admin raggruppato (05/11/2026) ───────────────────────────────── */
-        /* Le voci admin sono marcate nel markup con data-ag (gruppo) e data-ao
-           (ordine). Qui si costruiscono i gruppi con le stesse classi del menu
-           utente, cosi' si comportano allo stesso modo (fisarmonica, conteggio,
-           puntino, menu a icone). Le voci nascoste dai permessi non esistono nel
-           markup, e un gruppo senza voci non viene creato. */
-        (function () {
-            var nav = document.querySelector('.sidebar-nav');
-            if (!nav || !nav.querySelector(':scope > .sidebar-link[data-ag]')) return;
-            var ORDER = [
-                { k: '_bacheca' },
-                { k: 'persone', t: 'Persone',            i: '\uD83D\uDC65' },
-                { k: 'aziende', t: 'Aziende e shop',     i: '\uD83C\uDFE2' },
-                { k: 'conti',   t: 'Conti e movimenti',  i: '\uD83D\uDCB6' },
-                { k: 'ky',      t: 'KY e carte',         i: '\uD83E\uDE99' },
-                { k: 'quote',   t: 'Quote e compensi',   i: '\uD83E\uDDFE' },
-                { k: '_mlm' },
-                { k: 'comm',    t: 'Comunicazione',      i: '\uD83D\uDCE3' },
-                { k: 'sistema', t: 'Sistema',            i: '\u2699' }
-            ];
-            var units = [];
-            Array.prototype.slice.call(nav.children).forEach(function (ch) {
-                if (!ch.classList.contains('sidebar-link')) return;
-                var nodes = [ch], nx = ch.nextElementSibling;
-                if (nx && nx.classList.contains('sidebar-nav-group')) nodes.push(nx);
-                units.push({ key: ch.getAttribute('data-ag') || '', ao: parseInt(ch.getAttribute('data-ao') || '0', 10), nodes: nodes });
-            });
-            var used = {};
-            ORDER.forEach(function (g) {
-                var mine = units.filter(function (u) { return u.key === g.k; })
-                                .sort(function (a, b) { return a.ao - b.ao; });
-                if (!mine.length) return;
-                mine.forEach(function (u) { used[u.key] = true; });
-                if (g.k.charAt(0) === '_') {            // voce fuori dai gruppi
-                    mine.forEach(function (u) { u.nodes.forEach(function (n) { nav.appendChild(n); }); });
-                    return;
-                }
-                var box = document.createElement('div');
-                box.className = 'nav-group nav-group-admin';
-                box.setAttribute('data-group', 'adm-' + g.k);
-                var btn = document.createElement('button');
-                btn.type = 'button'; btn.className = 'nav-group-btn';
-                btn.innerHTML = '<span class="nav-icon" style="background:rgba(59,130,246,.25);color:#93c5fd;">' + g.i + '</span>'
-                              + '<span class="nav-group-btn-label"></span><span class="nav-group-arrow">\u25B6</span>';
-                btn.querySelector('.nav-group-btn-label').textContent = g.t;
-                btn.addEventListener('click', function () { toggleGroup(btn); });
-                var items = document.createElement('div');
-                items.className = 'nav-group-items';
-                mine.forEach(function (u) { u.nodes.forEach(function (n) { items.appendChild(n); }); });
-                if (items.querySelector('.active')) { btn.classList.add('open'); items.classList.add('open'); }
-                box.appendChild(btn); box.appendChild(items);
-                nav.appendChild(box);
-            });
-            // qualunque voce non prevista resta in fondo, non sparisce
-            units.forEach(function (u) {
-                if (u.key && used[u.key]) return;
-                if (ORDER.some(function (g) { return g.k === u.key; })) return;
-                u.nodes.forEach(function (n) { nav.appendChild(n); });
-            });
-        })();
+        @if($isBackoffice)
+            @include('partials.admin-navigation-script')
+        @endif
 
         /* ── Sidebar gruppi collassabili ───────────────────────────────────────── */
         /* 05/11/2026: a fisarmonica (un gruppo aperto alla volta). Vince il gruppo
@@ -3235,6 +3181,7 @@
         /* ── Menu admin: voci secondarie richiudibili (05/11/2026) ─────────────── */
         (function () {
             var LS_KEY = 'km-nav-admin';
+            if (document.querySelector('.admin-navigation')) return;
             var pairs = [];
             document.querySelectorAll('.sidebar-nav .sidebar-link').forEach(function (link) {
                 var grp = link.nextElementSibling;

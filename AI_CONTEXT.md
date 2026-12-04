@@ -70,5 +70,9 @@ File importanti: `app/Services/TransferBookingService.php`, `app/Models/Account.
 - Sprint 3 (crescita, 2026-06-10): kit merchant `/kit-merchant`, referral `/invita` (migration users), report merchant `/report-merchant` con Chart.js e CSV.
 - Sprint 3b (UX sidebar, 2026-06-10): sidebar portale refactored da lista piatta a 6 gruppi accordion (`layouts/portal.blade.php`). Gruppi: Panoramica, Paga, Incassa, Carte & Conto, Circuito, Strumenti. Stato persistito in `localStorage`.
 
+### Navigazione admin (2026-12-04)
+- Il menu admin continua a usare i link e i permessi già presenti in `layouts/portal.blade.php`, ma viene organizzato in sezioni visibili dai partial `partials/admin-navigation-styles.blade.php` e `partials/admin-navigation-script.blade.php`. Ricerca locale, sottomenu a un solo livello, icone SVG e unica selezione attiva; CSS limitato a `body.admin-backoffice`. Il menu portale non cambia.
+- Aggiornamento server autonomo: `aggiorna-sidebar-admin.php` (tre viste, patch per blocchi, chiave, backup privato, ripristino, cache viste, AuditLog). Istruzioni in `AGGIORNAMENTO_SIDEBAR_ADMIN.md`. Nessuna migration/SQL/build.
+
 ### Prossimi sprint
 - Sprint 4 (da pianificare): POS API documentata, notifica referral all'approvazione KYC, cashback regola automatica per referral, ottimizzazioni UX mobile Sprint 1 follow-up.

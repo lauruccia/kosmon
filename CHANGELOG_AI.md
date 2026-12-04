@@ -14,6 +14,13 @@ Formato voce:
 
 ---
 
+## 2026-12-04 — Sidebar admin semplificata e rilascio PHP autonomo
+- Cosa: navigazione backoffice per sezioni leggere (Anagrafiche, Operazioni, Gestione commerciale, Comunicazione, Sistema), ricerca locale, icone SVG uniformi, una sola pagina selezionata e sottomenu con pulsanti accessibili separati dai link. Eliminato il livello ridondante Utenti → Anagrafica; tutte le pagine e i badge operativi rimangono raggiungibili. Menu mobile e modalità a icone conservati. Portale utenti invariato.
+- File toccati: `resources/views/layouts/portal.blade.php` (innesti circoscritti), nuovi partial `admin-navigation-styles` e `admin-navigation-script`, `aggiorna-sidebar-admin.php`, `AGGIORNAMENTO_SIDEBAR_ADMIN.md`, `tests/Unit/AdminSidebarReleaseTest.php`, contesto e mappa progetto.
+- Rilascio: singolo PHP da caricare nella cartella pubblica, protetto da chiave e scadenza, con controllo dei blocchi, backup privato, cache delle sole viste, AuditLog e ripristino conservativo. Nessuna sovrascrittura forzata; preserva modifiche indipendenti nel layout.
+- DB: nessuna migration, nessun SQL.
+- Verifica: 49 test superati (89 asserzioni: utenti/KYC/accessi backoffice + 7 test del pacchetto); Chromium verifica ricerca, 48 collegamenti, selezione, desktop, mobile e modalità a icone senza errori JS. Rilascio PHP applicato/rieseguito/ripristinato su copia isolata con DB in memoria.
+
 ## 2026-11-20 — Gift card pagabili in parte in euro (Stripe) + limiti d'acquisto
 - Cosa: l'admin sceglie per ogni card la % pagata in KY (25/50/75/100) e un limite d'acquisto per conto (N volte, in totale/mese/semestre/anno solare). Con % < 100 l'acquisto addebita i KY e resta `awaiting_payment` finché Stripe non conferma la quota in euro (60 minuti); solo allora si compra dal fornitore. Scaduto il tempo: Stripe viene interrogato (mai annullare al buio), poi ordine annullato e KY restituiti. Solo Stripe per la quota in euro. Con 100% KY e nessun limite il comportamento è identico a prima.
 - File toccati: `GiftCardPurchaseService`, `GiftCardPurchaseLimits` (nuovo), `GiftCardPublisher`, `OrderService::place()`, `StripeCheckoutDriver` (expires_at, inspect, closeSession), `MarketplaceOrderPayment::isForGiftCard`, `PaymentController`, `CartController`, `GiftCardVoucherController`, `GiftCardAdminController` (+ rotta `admin.giftcards.product-settings`), `GiftCardsReconcile`, modelli `GiftCardProduct`/`GiftCardOrder`, viste (scheda prodotto, cassa, voucher, admin catalogo e acquisto), test `GiftCardMixedPaymentTest` (17) e `GiftCardPurchaseLimitsTest` (12).
