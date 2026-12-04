@@ -1756,6 +1756,9 @@
         @include('partials.admin-navigation-styles')
     @endif
     @stack('head')
+    @if(!auth()->user()?->canAccessBackoffice())
+        @include('partials.customer-navigation-styles')
+    @endif
     <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.min.css" rel="stylesheet">
     <style>
         .ts-wrapper { flex: 1; min-width: 0; }
@@ -3111,6 +3114,10 @@
             @include('partials.admin-navigation-script')
         @endif
 
+        @if(!$isBackoffice)
+            @include('partials.customer-navigation-script')
+        @endif
+
         /* ── Sidebar gruppi collassabili ───────────────────────────────────────── */
         /* 05/11/2026: a fisarmonica (un gruppo aperto alla volta). Vince il gruppo
            che contiene la pagina corrente (lo apre il server); se nessuno e' aperto
@@ -3118,6 +3125,7 @@
            e da chiuso un puntino dice se la pagina corrente e' li' dentro. */
         (function () {
             var LS_KEY = 'km-nav-groups';
+            if (document.querySelector('.customer-navigation')) return;
             function loadState() { try { return JSON.parse(localStorage.getItem(LS_KEY) || '{}'); } catch(e){ return {}; } }
             function saveState(s) { try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch(e){} }
             var state = loadState();
@@ -3183,6 +3191,7 @@
             var LS_KEY = 'km-nav-admin';
             if (document.querySelector('.admin-navigation')) return;
             var pairs = [];
+            if (document.querySelector('.customer-navigation')) return;
             document.querySelectorAll('.sidebar-nav .sidebar-link').forEach(function (link) {
                 var grp = link.nextElementSibling;
                 if (!grp || !grp.classList.contains('sidebar-nav-group')) return;

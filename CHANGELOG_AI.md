@@ -14,6 +14,12 @@ Formato voce:
 
 ---
 
+## 2026-12-04 — Sidebar utenti allineata al nuovo stile admin
+- Cosa: menu clienti per sezioni leggere, icone SVG uniformi, ricerca locale e una sola pagina selezionata; operazioni quotidiane direttamente visibili, funzioni secondarie in sottomenu a un solo livello. Riutilizza i link e i badge esistenti, rispettando visibilità e differenze fra privato, azienda, delegato e agente. Nessuna modifica alle pagine finanziarie o alla sidebar admin.
+- File: `resources/views/layouts/portal.blade.php` (9 righe di innesto), nuovi partial `customer-navigation-styles`/`customer-navigation-script`, `aggiorna-sidebar-utenti.php`, `AGGIORNAMENTO_SIDEBAR_UTENTI.md`, `tests/Unit/CustomerSidebarReleaseTest.php`, contesto e mappa progetto.
+- Rilascio: PHP autonomo protetto dalla stessa chiave del pacchetto admin, patch per blocchi compatibili con il layout prima/dopo il restyling admin, backup privato e ripristino conservativo. Nessuna migration/SQL/build; cache delle sole viste e AuditLog.
+- Verifica: 60 test superati (158 asserzioni); Chromium sui cinque profili con tutti i link conservati, ricerca, badge, desktop/mobile e modalità a icone senza errori JS. Script applicato/rieseguito/ripristinato su copia isolata con DB in memoria.
+
 ## 2026-12-04 — Sidebar admin semplificata e rilascio PHP autonomo
 - Cosa: navigazione backoffice per sezioni leggere (Anagrafiche, Operazioni, Gestione commerciale, Comunicazione, Sistema), ricerca locale, icone SVG uniformi, una sola pagina selezionata e sottomenu con pulsanti accessibili separati dai link. Eliminato il livello ridondante Utenti → Anagrafica; tutte le pagine e i badge operativi rimangono raggiungibili. Menu mobile e modalità a icone conservati. Portale utenti invariato.
 - File toccati: `resources/views/layouts/portal.blade.php` (innesti circoscritti), nuovi partial `admin-navigation-styles` e `admin-navigation-script`, `aggiorna-sidebar-admin.php`, `AGGIORNAMENTO_SIDEBAR_ADMIN.md`, `tests/Unit/AdminSidebarReleaseTest.php`, contesto e mappa progetto.

@@ -74,5 +74,9 @@ File importanti: `app/Services/TransferBookingService.php`, `app/Models/Account.
 - Il menu admin continua a usare i link e i permessi già presenti in `layouts/portal.blade.php`, ma viene organizzato in sezioni visibili dai partial `partials/admin-navigation-styles.blade.php` e `partials/admin-navigation-script.blade.php`. Ricerca locale, sottomenu a un solo livello, icone SVG e unica selezione attiva; CSS limitato a `body.admin-backoffice`. Il menu portale non cambia.
 - Aggiornamento server autonomo: `aggiorna-sidebar-admin.php` (tre viste, patch per blocchi, chiave, backup privato, ripristino, cache viste, AuditLog). Istruzioni in `AGGIORNAMENTO_SIDEBAR_ADMIN.md`. Nessuna migration/SQL/build.
 
+### Navigazione utenti (2026-12-04)
+- Anche il portale usa una sidebar alleggerita tramite `partials/customer-navigation-styles.blade.php` e `partials/customer-navigation-script.blade.php`, limitati a `body.has-bottom-nav`. I link autorizzati del layout vengono riusati: conto, pagamenti, carte, circuito, strumenti/assistenza. Ricerca, icone uniformi, sottomenu a un livello; preservati badge del carrello, preferenze di visibilità e differenze fra privati/aziende/delegati/agenti. Backoffice invariato da questo secondo intervento.
+- Pacchetto server: `aggiorna-sidebar-utenti.php`, stessa chiave del rilascio admin, tre viste e backup privato separato (`storage/app/private/sidebar-utenti-release`). Compatibile con layout con/senza restyling admin. Istruzioni in `AGGIORNAMENTO_SIDEBAR_UTENTI.md`. Nessuna migration/SQL/build.
+
 ### Prossimi sprint
 - Sprint 4 (da pianificare): POS API documentata, notifica referral all'approvazione KYC, cashback regola automatica per referral, ottimizzazioni UX mobile Sprint 1 follow-up.
