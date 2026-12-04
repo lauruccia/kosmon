@@ -21,7 +21,7 @@
         "stripe/stripe-php": "*",
         "symfony/property-access": "^7.4",
         "symfony/property-info": "^7.4",
-        "symfony/serializer": "7.2",
+        "symfony/serializer": "^7.4",
         "symfony/uid": "7.2",
         "web-auth/webauthn-lib": "^4.9"
     },
