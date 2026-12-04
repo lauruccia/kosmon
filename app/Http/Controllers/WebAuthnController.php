@@ -13,6 +13,8 @@ use Webauthn\AttestationStatement\NoneAttestationStatementSupport;
 use Webauthn\AuthenticatorAssertionResponseValidator;
 use Webauthn\AuthenticatorAttestationResponseValidator;
 use Webauthn\AuthenticatorSelectionCriteria;
+use Webauthn\CeremonyStep\CeremonyStepManagerFactory;
+use Webauthn\CredentialRecord;
 use Webauthn\Denormalizer\WebauthnSerializerFactory;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
@@ -20,7 +22,6 @@ use Webauthn\PublicKeyCredentialDescriptor;
 use Webauthn\PublicKeyCredentialParameters;
 use Webauthn\PublicKeyCredentialRequestOptions;
 use Webauthn\PublicKeyCredentialRpEntity;
-use Webauthn\PublicKeyCredentialSource;
 use Webauthn\PublicKeyCredentialUserEntity;
 
 class WebAuthnController extends Controller
@@ -43,13 +44,43 @@ class WebAuthnController extends Controller
         return $scheme === 'http' ? [$this->rpId()] : [];
     }
 
-    /** Serializer Symfony per encode/decode WebAuthn */
-    private function makeSerializer()
+    /** Formati di attestazione accettati: solo "none" (la registrazione chiede attestation 'none'). */
+    private function attestationSupport(): AttestationStatementSupportManager
     {
         $mgr = AttestationStatementSupportManager::create();
         $mgr->add(NoneAttestationStatementSupport::create());
 
-        return (new WebauthnSerializerFactory($mgr))->create();
+        return $mgr;
+    }
+
+    /** Serializer Symfony per encode/decode WebAuthn */
+    private function makeSerializer()
+    {
+        return (new WebauthnSerializerFactory($this->attestationSupport()))->create();
+    }
+
+    /**
+     * Le regole di verifica (libreria 5.x): quali controlli fare su una
+     * registrazione e su un login. Qui si decide anche quali RP ID possono
+     * usare HTTP (solo in sviluppo, vedi securedRpIds()).
+     */
+    private function ceremonyFactory(): CeremonyStepManagerFactory
+    {
+        $factory = new CeremonyStepManagerFactory();
+        $factory->setAttestationStatementSupportManager($this->attestationSupport());
+        $factory->setSecuredRelyingPartyId($this->securedRpIds());
+
+        return $factory;
+    }
+
+    private function attestationValidator(): AuthenticatorAttestationResponseValidator
+    {
+        return AuthenticatorAttestationResponseValidator::create($this->ceremonyFactory()->creationCeremony());
+    }
+
+    private function assertionValidator(): AuthenticatorAssertionResponseValidator
+    {
+        return AuthenticatorAssertionResponseValidator::create($this->ceremonyFactory()->requestCeremony());
     }
 
     /** Decodifica da base64url a stringa binaria */
@@ -149,16 +180,11 @@ class WebAuthnController extends Controller
                 'json',
             );
 
-            $mgr       = AttestationStatementSupportManager::create();
-            $mgr->add(NoneAttestationStatementSupport::create());
-            $validator = AuthenticatorAttestationResponseValidator::create($mgr);
-
-            /** @var PublicKeyCredentialSource $source */
-            $source = $validator->check(
+            /** @var CredentialRecord $source */
+            $source = $this->attestationValidator()->check(
                 $credential->response,
                 $options,
                 $this->rpId(),
-                $this->securedRpIds(),
             );
 
             $credentialId = $this->b64UrlEncode($source->publicKeyCredentialId);
@@ -295,18 +321,16 @@ class WebAuthnController extends Controller
 
             $source = $serializer->deserialize(
                 $storedCred->credential_source,
-                PublicKeyCredentialSource::class,
+                CredentialRecord::class,
                 'json',
             );
 
-            $validator     = AuthenticatorAssertionResponseValidator::create();
-            $updatedSource = $validator->check(
+            $updatedSource = $this->assertionValidator()->check(
                 $source,
                 $credential->response,
                 $options,
                 $this->rpId(),
                 (string) $userId,
-                $this->securedRpIds(),
             );
 
             // Aggiorna il contatore e la data ultimo uso
@@ -442,18 +466,16 @@ class WebAuthnController extends Controller
 
             $source = $serializer->deserialize(
                 $storedCred->credential_source,
-                PublicKeyCredentialSource::class,
+                CredentialRecord::class,
                 'json',
             );
 
-            $validator     = AuthenticatorAssertionResponseValidator::create();
-            $updatedSource = $validator->check(
+            $updatedSource = $this->assertionValidator()->check(
                 $source,
                 $credential->response,
                 $options,
                 $this->rpId(),
                 (string) $targetUserId,
-                $this->securedRpIds(),
             );
 
             // Aggiorna contatore e data
@@ -579,18 +601,16 @@ class WebAuthnController extends Controller
 
             $source = $serializer->deserialize(
                 $storedCred->credential_source,
-                PublicKeyCredentialSource::class,
+                CredentialRecord::class,
                 'json',
             );
 
-            $validator     = AuthenticatorAssertionResponseValidator::create();
-            $updatedSource = $validator->check(
+            $updatedSource = $this->assertionValidator()->check(
                 $source,
                 $credential->response,
                 $options,
                 $this->rpId(),
                 (string) $user->id,
-                $this->securedRpIds(),
             );
 
             $storedCred->update([

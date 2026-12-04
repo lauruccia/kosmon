@@ -16,7 +16,7 @@ La valuta interna si chiama **KY** (o KMoney). Gli importi sono sempre **interi*
 | Queue/Cache/Session | Database (dev) → Redis (prod) |
 | WebSocket | Laravel Reverb (self-hosted) + Laravel Echo + pusher-js |
 | PDF | barryvdh/laravel-dompdf |
-| Auth avanzata | WebAuthn/Passkey (`web-auth/webauthn-lib` v4.9), 2FA TOTP |
+| Auth avanzata | WebAuthn/Passkey (`web-auth/webauthn-lib` v5.3), 2FA TOTP |
 | Pagamenti esterni | Stripe (KY Card), Web Push (minishlink/web-push) |
 | Error monitoring | Sentry (`sentry/sentry-laravel`) |
 | QR code | simplesoftwareio/simple-qrcode |

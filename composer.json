@@ -23,7 +23,7 @@
         "symfony/property-info": "^7.4",
         "symfony/serializer": "^7.4",
         "symfony/uid": "7.2",
-        "web-auth/webauthn-lib": "^4.9"
+        "web-auth/webauthn-lib": "^5.3.13"
     },
     "require-dev": {
         "barryvdh/laravel-ide-helper": "^3.7",

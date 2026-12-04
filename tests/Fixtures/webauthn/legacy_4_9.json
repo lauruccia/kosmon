@@ -1,0 +1,21 @@
+{
+    "generata_con": "web-auth/webauthn-lib 4.9.3",
+    "passkey": {
+        "plain": {
+            "user_id": 4242,
+            "credential_id": "ChnSh85GpJ3u3b--Q1zlikFXJYEOBUBkCskp843taU8",
+            "credential_source": "{\"publicKeyCredentialId\":\"ChnSh85GpJ3u3b--Q1zlikFXJYEOBUBkCskp843taU8\",\"type\":\"public-key\",\"transports\":[\"internal\"],\"attestationType\":\"none\",\"trustPath\":[],\"aaguid\":\"00000000-0000-0000-0000-000000000000\",\"credentialPublicKey\":\"pQECAyYgASFYIDxDqcaNr37IXO2w6iYFsO-nSCfq1xSxdLv3TxDRl0YOIlggEUWQvBTITKNVNdY_iZueGx2QafrmmzaSTtm6vIq-4Eo\",\"userHandle\":\"NDI0Mg\",\"counter\":14,\"backupEligible\":false,\"backupStatus\":false,\"uvInitialized\":true}",
+            "private_pem": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgXpcdoHq1tCz79hxg\nGyUc4w2Bup4E4ubVeo4x21X7gn+hRANCAAQ8Q6nGja9+yFztsOomBbDvp0gn6tcU\nsXS7908Q0ZdGDhFFkLwUyEyjVTXWP4mbnhsdkGn65ps2kk7ZuryKvuBK\n-----END PRIVATE KEY-----\n",
+            "counter": 14,
+            "synced": false
+        },
+        "synced": {
+            "user_id": 4243,
+            "credential_id": "tXtD4-gh6inP1qn3fk3r-Up7T5D0AZA4nqL1kwfahd8",
+            "credential_source": "{\"publicKeyCredentialId\":\"tXtD4-gh6inP1qn3fk3r-Up7T5D0AZA4nqL1kwfahd8\",\"type\":\"public-key\",\"transports\":[\"internal\"],\"attestationType\":\"none\",\"trustPath\":[],\"aaguid\":\"00000000-0000-0000-0000-000000000000\",\"credentialPublicKey\":\"pQECAyYgASFYIDfWBb2kfN_Ca-RQjvYapsWY14e0MtCvMfXaLb_p3XYsIlggue7LAbYZ2JFXzxN80nQ27KVvHEiiDLS-vgz3gNWPs9E\",\"userHandle\":\"NDI0Mw\",\"counter\":14,\"backupEligible\":true,\"backupStatus\":true,\"uvInitialized\":true}",
+            "private_pem": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgCuk5ODHLrgi79po0\n5lOMNDv8WlpQHqjK5nk/t/FMmQGhRANCAAQ31gW9pHzfwmvkUI72GqbFmNeHtDLQ\nrzH12i2/6d12LLnuywG2GdiRV88TfNJ0NuylbxxIogy0vr4M94DVj7PR\n-----END PRIVATE KEY-----\n",
+            "counter": 14,
+            "synced": true
+        }
+    }
+}
