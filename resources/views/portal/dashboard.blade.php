@@ -678,7 +678,7 @@
             <div class="bkpi__value">{{ $kyCardCount }}<span class="bkpi__currency">card</span></div>
             <div class="bkpi__note">
                 @if($kyCardCount > 0)
-                    Totale: <strong>{{ number_format($kyCardTotalKy, 0, ',', '.') }} KY</strong>
+                    Totale: <strong>{{ ky_format($kyCardTotalKy) }} KY</strong>
                 @else
                     <a href="{{ route('portal.ky-cards.index') }}">Ricarica KY →</a>
                 @endif

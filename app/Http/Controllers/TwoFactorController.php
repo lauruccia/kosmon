@@ -36,7 +36,15 @@ class TwoFactorController extends Controller
             ? count($user->two_factor_recovery_codes ?? [])
             : 0;
 
-        return view('portal.security', compact('enabled', 'pendingSecret', 'qrUri', 'recoveryCodesCount'));
+        return view('portal.security', array_merge(
+            compact('enabled', 'pendingSecret', 'qrUri', 'recoveryCodesCount'),
+            [
+                'pageTitle' => 'Sicurezza',
+                'activeNav' => 'security',
+                'currentUser' => $user,
+                'currentAccount' => \App\Support\PortalAccountContext::resolve($request),
+            ],
+        ));
     }
 
     /**

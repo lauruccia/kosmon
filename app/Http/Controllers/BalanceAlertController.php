@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Account;
+use App\Models\AuditLog;
 use App\Models\BalanceAlert;
+use App\Support\PortalAccountContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class BalanceAlertController extends Controller
@@ -26,6 +29,8 @@ class BalanceAlertController extends Controller
             'activeNav' => 'balance-alerts',
             'alerts'    => $alerts,
             'account'   => $account,
+            'currentAccount' => $account,
+            'currentUser' => $request->user(),
         ]);
     }
 
@@ -47,13 +52,18 @@ class BalanceAlertController extends Controller
             return back()->withErrors(['threshold_ky' => 'Puoi configurare al massimo 5 avvisi per conto.']);
         }
 
-        BalanceAlert::create([
-            'account_id'       => $account->id,
-            'threshold_amount' => (int) round((float) $data['threshold_ky'] * 100),
-            'notify_email'     => $request->boolean('notify_email', true),
-            'notify_inapp'     => $request->boolean('notify_inapp', true),
-            'cooldown_hours'   => (int) ($data['cooldown_hours'] ?? 24),
-        ]);
+        DB::transaction(function () use ($request, $data, $account): void {
+            $alert = BalanceAlert::create([
+                'account_id'       => $account->id,
+                'threshold_amount' => ky_to_cents((string) $data['threshold_ky']),
+                'notify_email'     => $request->boolean('notify_email', true),
+                'notify_inapp'     => $request->boolean('notify_inapp', true),
+                'cooldown_hours'   => (int) ($data['cooldown_hours'] ?? 24),
+                'is_active'        => true,
+            ]);
+
+            $this->audit($request, $alert, 'balance_alert.created');
+        });
 
         return back()->with('portal_success', 'Avviso saldo creato. Riceverai una notifica quando il saldo scendera\' sotto la soglia.');
     }
@@ -67,7 +77,10 @@ class BalanceAlertController extends Controller
 
         abort_unless($balanceAlert->account_id === $account->id, 403);
 
-        $balanceAlert->update(['is_active' => ! $balanceAlert->is_active]);
+        DB::transaction(function () use ($request, $balanceAlert): void {
+            $balanceAlert->forceFill(['is_active' => ! $balanceAlert->is_active])->save();
+            $this->audit($request, $balanceAlert, 'balance_alert.toggled');
+        });
 
         $msg = $balanceAlert->is_active ? 'Avviso attivato.' : 'Avviso disattivato.';
         return back()->with('portal_success', $msg);
@@ -82,26 +95,38 @@ class BalanceAlertController extends Controller
 
         abort_unless($balanceAlert->account_id === $account->id, 403);
 
-        $balanceAlert->delete();
+        DB::transaction(function () use ($request, $balanceAlert): void {
+            $this->audit($request, $balanceAlert, 'balance_alert.deleted');
+            $balanceAlert->delete();
+        });
 
         return back()->with('portal_success', 'Avviso eliminato.');
     }
 
     private function resolveAccount(Request $request): Account|RedirectResponse
     {
-        $user    = $request->user();
-        $company = $user->company;
-
-        if (! $company) {
-            return redirect()->route('portal.dashboard');
-        }
-
-        $account = $company->mainAccount ?? $company->accounts()->first();
+        $account = PortalAccountContext::resolve($request);
 
         if (! $account) {
             return redirect()->route('portal.dashboard');
         }
 
         return $account;
+    }
+
+    private function audit(Request $request, BalanceAlert $alert, string $event): void
+    {
+        AuditLog::create([
+            'actor_user_id' => $request->user()->id,
+            'event' => $event,
+            'auditable_type' => BalanceAlert::class,
+            'auditable_id' => $alert->id,
+            'ip_address' => $request->ip(),
+            'context' => [
+                'account_id' => $alert->account_id,
+                'threshold_amount' => $alert->threshold_amount,
+                'is_active' => (bool) $alert->is_active,
+            ],
+        ]);
     }
 }

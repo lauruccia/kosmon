@@ -14,6 +14,12 @@ Formato voce:
 
 ---
 
+## 2026-12-04 — Correzioni portale: totale KYCard, avvisi saldo privati e profilo in Sicurezza
+- Cosa: dashboard usa `ky_format` per il totale KYCard già in centesimi. Avvisi saldo risolvono il conto corrente per privati/aziende/delegati e switcher autorizzato; conversione soglia con `ky_to_cents`, eventi AuditLog transazionali per creazione/attivazione/eliminazione. Sicurezza riceve titolo, voce attiva e contesto del conto per conservare il collegamento al profilo corretto.
+- File applicativi: `resources/views/portal/dashboard.blade.php`, `BalanceAlertController`, `TwoFactorController` (solo contesto della vista), nuovo `app/Support/PortalAccountContext.php`. Flusso 2FA, rotte, saldi e file Passkey invariati.
+- Rilascio: `aggiorna-correzioni-portale.php`, quattro file, patch circoscritte, controllo sintassi PHP, stessa chiave, backup privato, AuditLog e ripristino conservativo. Istruzioni in `AGGIORNAMENTO_CORREZIONI_PORTALE.md`.
+- Test: 44 superati (125 asserzioni: regressioni dashboard/avvisi/2FA, otto casi funzionali dedicati e sette test del pacchetto); applicazione/riesecuzione/ripristino collaudati su copia isolata con DB in memoria e modifiche indipendenti preservate. DB: nessuna migration/SQL.
+
 ## 2026-12-04 — Verifica live mobile/webapp e correzione cache PWA
 - Verifica live: nuova sidebar, ricerca, sottomenu, apertura/chiusura mobile, pagine principali e dashboard a 320/390/768/1366 px; nessun overflow orizzontale nei controlli conclusivi. Manifest e icone 192/512 disponibili. Nessuna transazione reale effettuata; dispositivi fisici e capacità hardware non testati.
 - Problema: il server serve ancora il service worker v1, che conserva pagine HTML del conto. Aggiornata la sorgente a v6: navigazioni sempre in rete con `no-store`, fallback solo alla schermata offline neutra, eliminazione delle cache KMoney precedenti e conservazione della cache asset. Push e payment handler invariati.

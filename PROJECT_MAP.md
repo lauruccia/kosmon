@@ -80,6 +80,8 @@ Una per evento: pagamenti, rate, netting, cashback, KY Card, fido, contratto OTP
 
 ## Altro
 
+- `app/Support/PortalAccountContext.php` — contesto del conto corrente per Avvisi saldo e Sicurezza (privati, aziende, delegati e switcher autorizzato). Correzioni del riepilogo KYCard e delle due pagine distribuite da `aggiorna-correzioni-portale.php`; istruzioni `AGGIORNAMENTO_CORREZIONI_PORTALE.md`.
+
 - `public/sw.js` — service worker v6: asset statici in cache, nessuna pagina HTML di sessione memorizzata, fallback offline neutro. `aggiorna-webapp-cache.php` aggiorna la copia pubblica effettiva su cPanel; verifiche e istruzioni in `VERIFICA_MOBILE_WEBAPP.md`.
 
 - `database/migrations/` — 88 migration. **In prod le modifiche schema vanno fatte via SQL su phpMyAdmin** (vedi AGENTS.md)
