@@ -14,6 +14,12 @@ Formato voce:
 
 ---
 
+## 2026-12-04 — Restyling circoscritto delle dashboard utente e admin
+- Cosa: riepilogo conto più compatto, saldo/fido distinti, movimenti prima delle statistiche, KPI esterni al riquadro blu; admin con tipografia alleggerita, richiamo KYC contestuale, tabella con intestazioni persistenti e manutenzione espandibile. Stili caricati solo dalle due dashboard; invito PWA in fondo pagina.
+- File applicativi: due viste dashboard e nuovo `partials/dashboard-presentation-styles.blade.php`. Moduli, campi, link esistenti e script conservati; nessuna modifica a controller, pagamenti, permessi, route o dipendenze.
+- Verifica: render reali su DB in memoria e confronto prima/dopo di moduli/link/script; rami saldo negativo/zero/elevato e KYC positivo; 56 combinazioni Chromium desktop/mobile e chiaro/scuro senza overflow. PHPUnit non avviabile: dipendenze dev assenti (Pail/PHPUnit/Faker/Mockery); suite completa richiesta nell'ambiente di collaudo prima del rilascio. Nessuna transazione reale.
+- Rilascio: branch separato, istruzioni e rollback in `AGGIORNAMENTO_DASHBOARD.md`; sito online non aggiornato. DB: nessuna migration/SQL; nessuna build.
+
 ## 2026-12-04 — Correzioni portale: totale KYCard, avvisi saldo privati e profilo in Sicurezza
 - Cosa: dashboard usa `ky_format` per il totale KYCard già in centesimi. Avvisi saldo risolvono il conto corrente per privati/aziende/delegati e switcher autorizzato; conversione soglia con `ky_to_cents`, eventi AuditLog transazionali per creazione/attivazione/eliminazione. Sicurezza riceve titolo, voce attiva e contesto del conto per conservare il collegamento al profilo corretto.
 - File applicativi: `resources/views/portal/dashboard.blade.php`, `BalanceAlertController`, `TwoFactorController` (solo contesto della vista), nuovo `app/Support/PortalAccountContext.php`. Flusso 2FA, rotte, saldi e file Passkey invariati.

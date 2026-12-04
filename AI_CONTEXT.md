@@ -86,5 +86,8 @@ File importanti: `app/Services/TransferBookingService.php`, `app/Models/Account.
 - Totale KYCard della dashboard formattato dai centesimi con `ky_format`. Nuovo `App\Support\PortalAccountContext::resolve(Request)` per pagine accessorie: conto assegnato legacy, switcher attivo con `canOperateOnAccount`, poi conto principale proprio. Nessuna modifica globale allo switcher o ai motori finanziari.
 - `BalanceAlertController` usa il contesto anche per privati/delegati, passa il conto al layout e registra le modifiche degli avvisi in AuditLog con transazione; soglie tramite `ky_to_cents`. `TwoFactorController::showSetup` passa titolo/menu e conto al layout senza cambiare la logica 2FA. Pacchetto autonomo `aggiorna-correzioni-portale.php`, istruzioni `AGGIORNAMENTO_CORREZIONI_PORTALE.md`; nessuna migration/SQL/build.
 
+### Restyling dashboard (2026-12-04)
+- Le dashboard utente e admin caricano `partials/dashboard-presentation-styles.blade.php` tramite lo stack `head`, senza modificare il layout globale. Portale: wrapper `dashboard-overview`, colonne identificate come `--activity`/`--analytics` per conservare le regole mobile dopo il riordino; ordine dei KPI e selettori Echo conservati. Nessun controller modificato. Rilascio e ripristino: `AGGIORNAMENTO_DASHBOARD.md`; non applicato al server. Suite PHPUnit ancora da eseguire con dipendenze dev installate.
+
 ### Prossimi sprint
 - Sprint 4 (da pianificare): POS API documentata, notifica referral all'approvazione KYC, cashback regola automatica per referral, ottimizzazioni UX mobile Sprint 1 follow-up.

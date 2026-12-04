@@ -1,5 +1,9 @@
 @extends('layouts.portal')
 
+@push('head')
+    @include('partials.dashboard-presentation-styles')
+@endpush
+
 @section('content')
 
 {{-- ── Tutorial wizard prima transazione ───────────────────────────────────── --}}
@@ -539,8 +543,8 @@
     }
     .bank-hero__actions,
     .account-limits,
-    .dashboard-bank-grid--home > .dashboard-bank-col:first-child,
-    .dashboard-bank-grid--home > .dashboard-bank-col:nth-child(2) > section:not(:first-child) {
+    .dashboard-bank-grid--home > .dashboard-bank-col--analytics,
+    .dashboard-bank-grid--home > .dashboard-bank-col--activity > section:not(:first-child) {
         display: none !important;
     }
     .dashboard-bank-grid--home {
@@ -558,6 +562,7 @@
 {{-- ══════════════════════════════════════════════════
      HERO BANCARIO
 ══════════════════════════════════════════════════ --}}
+<div class="dashboard-overview">
 <div class="bank-hero">
 
     {{-- Riga nome + azioni secondarie --}}
@@ -589,21 +594,24 @@
     </div>
     @endif
 
-    {{-- Saldo principale — grande e centrato --}}
+    {{-- Disponibilità e saldo effettivo, con fido esplicitamente distinto --}}
     <div class="bank-hero__balance-center">
-        <div class="bank-hero__balance-label">Saldo disponibile</div>
+        <div class="bank-hero__balance-label">{{ $massimale > 0 ? 'Disponibilità, incluso fido' : 'Saldo disponibile' }}</div>
         <div class="bank-hero__balance-amount" id="hero-balance">
             {{ $availableBalance >= 0 ? '' : '-' }}{{ ky_format(abs($availableBalance)) }}<span class="bank-hero__balance-currency">KY</span>
         </div>
         @if($massimale > 0)
         <div class="bank-hero__available">
             Saldo effettivo {{ $currentBalance >= 0 ? '+' : '' }}{{ ky_format($currentBalance) }} KY
-            · Fido {{ ky_format($massimale) }} KY
+            · Fido accordato {{ ky_format($massimale) }} KY
         </div>
         @else
         <div class="bank-hero__available">
             {{ $currentBalance >= 0 ? 'Saldo positivo' : 'Saldo negativo' }}
         </div>
+        @endif
+        @if($currentBalance < 0 && $massimale > 0)
+        <p class="bank-hero__debit">Stai utilizzando il fido: il saldo effettivo è negativo. La disponibilità include il credito accordato.</p>
         @endif
     </div>
 
@@ -620,13 +628,8 @@
     </div>
 
     {{-- Link rapido QR personale ─────────────────────────────────────── --}}
-    <div style="text-align:center;margin-top:10px;">
-        <a href="{{ route('portal.card') }}"
-           style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:rgba(255,255,255,.75);text-decoration:none;
-                  padding:6px 14px;border-radius:20px;border:1px solid rgba(255,255,255,.2);
-                  background:rgba(255,255,255,.08);transition:background .15s;"
-           onmouseover="this.style.background='rgba(255,255,255,.18)'"
-           onmouseout="this.style.background='rgba(255,255,255,.08)'">
+    <div class="bank-hero__qr">
+        <a href="{{ route('portal.card') }}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                 <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
                 <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="3" height="3"/>
@@ -635,178 +638,8 @@
         </a>
     </div>
 
-    {{-- KPI grid secondaria --}}
-    <div class="bank-kpi-grid" style="margin-top:16px;">
 
-        {{-- SALDO EFFETTIVO --}}
-        <div class="bkpi">
-            <div class="bkpi__icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-            </div>
-            <div class="bkpi__label">Saldo effettivo</div>
-            <div class="bkpi__value">
-                {{ $currentBalance >= 0 ? '+' : '' }}{{ ky_format($currentBalance) }}<span class="bkpi__currency">KY</span>
-            </div>
-            <div class="bkpi__note">{{ $currentBalance >= 0 ? 'Saldo positivo' : 'Saldo negativo' }}</div>
-        </div>
-
-        {{-- FIDO --}}
-        <div class="bkpi">
-            <div class="bkpi__icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
-            </div>
-            <div class="bkpi__label">Fido</div>
-            @if($massimale > 0)
-                @php
-                    $fidoUsato = $currentAccount->fidoUtilizzato();
-                    $fidoResiduo = max(0, $massimale - $fidoUsato);
-                @endphp
-                <div class="bkpi__value">{{ ky_format($massimale) }}<span class="bkpi__currency">KY</span></div>
-                <div class="bkpi__note">Residuo: <strong>{{ ky_format($fidoResiduo) }} KY</strong></div>
-            @else
-                <div class="bkpi__value bkpi__value--muted">—</div>
-                <div class="bkpi__note"><a href="{{ route('portal.fido') }}">Nessun fido attivo</a></div>
-            @endif
-        </div>
-
-        {{-- KYCARD --}}
-        <div class="bkpi">
-            <div class="bkpi__icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-            </div>
-            <div class="bkpi__label">KyCard acquistate</div>
-            <div class="bkpi__value">{{ $kyCardCount }}<span class="bkpi__currency">card</span></div>
-            <div class="bkpi__note">
-                @if($kyCardCount > 0)
-                    Totale: <strong>{{ ky_format($kyCardTotalKy) }} KY</strong>
-                @else
-                    <a href="{{ route('portal.ky-cards.index') }}">Ricarica KY →</a>
-                @endif
-            </div>
-        </div>
-
-        {{-- ENTRATE 30gg --}}
-        <div class="bkpi bkpi--primary">
-            <div class="bkpi__icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-            </div>
-            <div class="bkpi__label">Entrate 30 gg</div>
-            <div class="bkpi__value">+{{ ky_format($income30) }}<span class="bkpi__currency">KY</span></div>
-            <div class="bkpi__note">
-                @if($incomeTrend !== null)
-                    {{ $incomeTrend >= 0 ? '▲' : '▼' }} {{ abs($incomeTrend) }}% vs mese prec.
-                @else
-                    Primo periodo
-                @endif
-            </div>
-        </div>
-
-    </div>
 </div>
-
-{{-- ══════════════════════════════════════════════════
-     LIMITI DEL CONTO
-══════════════════════════════════════════════════ --}}
-<section class="account-limits">
-    <div class="account-limits__title">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        Limiti del conto
-    </div>
-    <div class="limits-grid">
-
-        <div class="limit-item">
-            <div class="limit-item__icon limit-item__icon--slate">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-            </div>
-            <div class="limit-item__body">
-                <div class="limit-item__label">Saldo massimo</div>
-                <div class="limit-item__value">
-                    @if($limitMaxBalance !== null)
-                        {{ ky_format($limitMaxBalance) }}<span class="limit-item__unit">KY</span>
-                    @else
-                        <span class="limit-item__unlimited">Nessun limite</span>
-                    @endif
-                </div>
-            </div>
-        </div>
-
-        <div class="limit-item">
-            <div class="limit-item__icon limit-item__icon--amber">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
-            </div>
-            <div class="limit-item__body">
-                <div class="limit-item__label">Limite per transazione</div>
-                <div class="limit-item__value">
-                    @if($limitSingleTx !== null)
-                        {{ ky_format($limitSingleTx) }}<span class="limit-item__unit">KY</span>
-                    @else
-                        <span class="limit-item__unlimited">Nessun limite</span>
-                    @endif
-                </div>
-            </div>
-        </div>
-
-        <div class="limit-item">
-            <div class="limit-item__icon limit-item__icon--blue">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            </div>
-            <div class="limit-item__body">
-                <div class="limit-item__label">Limite giornaliero</div>
-                @if($limitDaily !== null)
-                    @php
-                        $dailyUsedPct = $limitDaily > 0 ? min(100, round($spentToday / $limitDaily * 100)) : 0;
-                        $dailyBarColor = $dailyUsedPct >= 90 ? '#ef4444' : ($dailyUsedPct >= 70 ? '#f59e0b' : '#2563eb');
-                    @endphp
-                    <div class="limit-item__value">
-                        {{ ky_format($remainingToday) }}<span class="limit-item__unit">KY</span>
-                    </div>
-                    <div style="font-size:10px;color:var(--ink-muted);margin-top:1px;">
-                        residuo · limite {{ ky_format($limitDaily) }} KY
-                    </div>
-                    <div style="height:3px;background:#e5e7eb;border-radius:2px;margin-top:5px;overflow:hidden;">
-                        <div style="height:100%;width:{{ $dailyUsedPct }}%;background:{{ $dailyBarColor }};border-radius:2px;transition:width .3s;"></div>
-                    </div>
-                @else
-                    <div class="limit-item__value"><span class="limit-item__unlimited">Nessun limite</span></div>
-                @endif
-            </div>
-        </div>
-
-        <div class="limit-item">
-            <div class="limit-item__icon limit-item__icon--green">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-            </div>
-            <div class="limit-item__body">
-                <div class="limit-item__label">Limite mensile</div>
-                @if($limitMonthly !== null)
-                    @php
-                        $monthlyUsedPct = $limitMonthly > 0 ? min(100, round($spentThisMonth / $limitMonthly * 100)) : 0;
-                        $monthlyBarColor = $monthlyUsedPct >= 90 ? '#ef4444' : ($monthlyUsedPct >= 70 ? '#f59e0b' : '#16a34a');
-                    @endphp
-                    <div class="limit-item__value">
-                        {{ ky_format($remainingThisMonth) }}<span class="limit-item__unit">KY</span>
-                    </div>
-                    <div style="font-size:10px;color:var(--ink-muted);margin-top:1px;">
-                        residuo · limite {{ ky_format($limitMonthly) }} KY
-                    </div>
-                    <div style="height:3px;background:#e5e7eb;border-radius:2px;margin-top:5px;overflow:hidden;">
-                        <div style="height:100%;width:{{ $monthlyUsedPct }}%;background:{{ $monthlyBarColor }};border-radius:2px;transition:width .3s;"></div>
-                    </div>
-                @else
-                    <div class="limit-item__value"><span class="limit-item__unlimited">Nessun limite</span></div>
-                @endif
-            </div>
-        </div>
-
-    </div>
-    <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line,#e5e7eb);display:flex;align-items:center;justify-content:flex-end;">
-        <a href="mailto:{{ config('mail.from.address','info@kmoney.it') }}?subject=Richiesta+aumento+limiti+conto+{{ $currentAccount->ky_account_number }}"
-           style="font-size:11px;font-weight:600;color:var(--teal-strong,#0f52c4);display:inline-flex;align-items:center;gap:4px;">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-            Richiedi aumento limiti
-        </a>
-    </div>
-</section>
 
 {{-- ══════════════════════════════════════════════════
      ACQUISTI DA CONFERMARE — un'applicazione del circuito (es. Kosmoshop)
@@ -918,59 +751,121 @@
 @endif
 
 {{-- ══════════════════════════════════════════════════
-     BANNER PROGRAMMA SEGNALAZIONI
-══════════════════════════════════════════════════ --}}
-@if($currentUser->account_holder_type === 'private' && ! $currentUser->isMlmAgent() && (($referralBonusAmounts['amico'] ?? 0) > 0 || ($referralBonusAmounts['agente'] ?? 0) > 0 || ($referralBonusAmounts['attivita'] ?? 0) > 0))
-<div class="card" style="padding:0;overflow:hidden;border-radius:var(--radius);margin-bottom:18px;background:linear-gradient(120deg,#0f52c4,#0369a1);position:relative;">
-    <div style="position:absolute;inset:0;background:radial-gradient(600px 160px at 85% 0%, rgba(255,255,255,.10), transparent 70%);pointer-events:none;"></div>
-    <div style="position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;padding:20px 22px;">
-        <div style="min-width:240px;flex:1 1 320px;">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-                <span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;background:rgba(255,255,255,.18);border-radius:8px;font-size:14px;">🎁</span>
-                <span style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.09em;color:rgba(255,255,255,.8);">Programma segnalazioni</span>
-            </div>
-            <div style="font-size:17px;font-weight:800;color:#fff;line-height:1.35;margin-bottom:4px;">
-                Fai crescere il circuito, guadagna KY
-            </div>
-            <div style="font-size:13px;color:rgba(255,255,255,.85);max-width:520px;line-height:1.5;">
-                Segnala un amico, un agente o un&rsquo;attività: ogni volta che entrano nel circuito KMoney, ricevi un bonus in KY direttamente sul tuo conto — senza alcun costo.
-            </div>
-
-            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">
-                @if(($referralBonusAmounts['amico'] ?? 0) > 0)
-                <span style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:999px;font-size:12px;color:#fff;">
-                    <strong>+{{ ky_format($referralBonusAmounts['amico']) }} KY</strong>&nbsp;per ogni amico
-                </span>
-                @endif
-                @if(($referralBonusAmounts['agente'] ?? 0) > 0)
-                <span style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:999px;font-size:12px;color:#fff;">
-                    <strong>+{{ ky_format($referralBonusAmounts['agente']) }} KY</strong>&nbsp;per ogni agente
-                </span>
-                @endif
-                @if(($referralBonusAmounts['attivita'] ?? 0) > 0)
-                <span style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:999px;font-size:12px;color:#fff;">
-                    <strong>+{{ ky_format($referralBonusAmounts['attivita']) }} KY</strong>&nbsp;per ogni attività
-                </span>
-                @endif
-            </div>
-        </div>
-
-        <div style="flex-shrink:0;">
-            <a href="{{ route('portal.referral') }}" class="cta" style="background:#fff;color:#0f52c4;white-space:nowrap;border:none;box-shadow:0 4px 14px rgba(0,0,0,.12);">
-                Invita ora →
-            </a>
-        </div>
-    </div>
-</div>
-@endif
-
-{{-- ══════════════════════════════════════════════════
      GRIGLIA PRINCIPALE
 ══════════════════════════════════════════════════ --}}
 <div class="dashboard-bank-grid dashboard-bank-grid--home">
 
-    {{-- Colonna sinistra --}}
-    <div class="dashboard-bank-col">
+    {{-- Attività recente --}}
+    <div class="dashboard-bank-col dashboard-bank-col--activity">
+
+        {{-- Movimenti recenti --}}
+        <section class="card" style="padding:0;overflow:hidden;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);">
+                <div class="card-title">Movimenti recenti</div>
+                <a class="cta secondary" href="{{ route('portal.movements') }}" style="min-height:28px;font-size:11.5px;padding:0 10px;">Vedi tutti →</a>
+            </div>
+            <div class="mobile-transfer-feed">
+                @forelse ($recentTransfers as $transfer)
+                    @php
+                        $isOutgoing = $transfer->from_account_id === $currentAccount->id;
+                        $counterparty = $isOutgoing ? $transfer->toAccount : $transfer->fromAccount;
+                    @endphp
+                    <a class="mobile-transfer-card" href="{{ route('portal.movements.show', $transfer) }}">
+                        <span style="min-width:0;">
+                            <span class="mobile-transfer-card__title">{{ $counterparty?->display_name ?? 'N/D' }}</span>
+                            <span class="mobile-transfer-card__meta">{{ optional($transfer->booked_at ?? $transfer->created_at)->format('d/m/Y') }} · {{ $transfer->description ?: 'Movimento circuito' }}</span>
+                        </span>
+                        <span class="mobile-transfer-card__amount" style="color:{{ $isOutgoing ? 'var(--danger)' : 'var(--success)' }};">
+                            {{ $isOutgoing ? '-' : '+' }}{{ ky_format($transfer->amount) }} KY
+                        </span>
+                    </a>
+                @empty
+                    <div class="subtle" style="text-align:center;padding:18px;">Nessun movimento disponibile.</div>
+                @endforelse
+            </div>
+            {{-- table-scroll: senza il contenitore la tabella (display:block) si stringe
+                 sul contenuto e lascia spazio bianco a destra della colonna. --}}
+            <div class="table-scroll">
+            <table class="transactions-table">
+                <thead>
+                    <tr>
+                        <th>Data</th>
+                        <th>Controparte</th>
+                        <th>Tipo</th>
+                        <th style="text-align:right;">Importo</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($recentTransfers as $transfer)
+                        @php
+                            $isOutgoing = $transfer->from_account_id === $currentAccount->id;
+                            $counterparty = $isOutgoing ? $transfer->toAccount : $transfer->fromAccount;
+                        @endphp
+                        <tr>
+                            <td style="padding:10px 12px;">
+                                <div class="date-block" style="font-size:16px;">{{ optional($transfer->booked_at)->format('d') }}<span>{{ optional($transfer->booked_at)->format('M') }}</span></div>
+                            </td>
+                            <td style="padding:10px 12px;">
+                                <strong style="font-size:13px;">{{ $counterparty?->display_name }}</strong>
+                                <div class="subtle" style="font-size:11.5px;">{{ $transfer->description ?: 'Movimento circuito' }}</div>
+                            </td>
+                            <td class="flow {{ $isOutgoing ? 'out' : 'in' }}" style="padding:10px 12px;font-size:12.5px;">
+                                {{ $isOutgoing ? 'Uscita' : 'Entrata' }}
+                            </td>
+                            <td style="text-align:right;padding:10px 12px;">
+                                <strong style="font-size:14px;">{{ $isOutgoing ? '-' : '+' }}{{ ky_format($transfer->amount) }}</strong>
+                                <div style="color:var(--teal-strong);font-size:10.5px;font-weight:700;">{{ $transfer->currency_code }}</div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="4" class="subtle" style="text-align:center;padding:22px;">Nessun movimento disponibile.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+            </div>
+        </section>
+
+        {{-- Sottoconti --}}
+        <section class="card light-card">
+            <div class="section-head" style="margin-bottom:12px;">
+                <div>
+                    <div class="eyebrow">Struttura</div>
+                    <div class="card-title" style="margin-top:2px;">Sottoconti</div>
+                </div>
+                <span class="pill">{{ $subaccounts->count() }}</span>
+            </div>
+            @if ($subaccounts->isEmpty())
+                <div class="empty-state" style="padding:14px;">
+                    <strong>Nessun sottoconto attivo.</strong>
+                    <p style="margin:4px 0 0;font-size:13px;">Crea conti per delegati o reparti.</p>
+                </div>
+            @else
+                <div class="timeline-list" style="gap:8px;">
+                    @foreach ($subaccounts->take(3) as $subaccount)
+                        <article class="timeline-item" style="padding:10px 12px;gap:6px;">
+                            <div class="entity-head">
+                                <div>
+                                    <strong style="font-size:13.5px;">{{ $subaccount->display_name }}</strong>
+                                    <div class="subtle" style="font-size:11.5px;">{{ $subaccount->managedUsers->pluck('name')->implode(', ') ?: 'Nessun responsabile' }}</div>
+                                </div>
+                                <span class="chip {{ $subaccount->status === 'active' ? 'success' : 'pink' }}">{{ $subaccount->status === 'active' ? 'Attivo' : 'Sospeso' }}</span>
+                            </div>
+                            <div style="display:flex;gap:10px;">
+                                <small style="color:var(--ink-soft);"><strong>{{ ky_format($subaccount->available_balance) }} KY</strong> disponibili</small>
+                                <small style="color:var(--ink-muted);">Limite {{ ky_format($subaccount->spending_limit ?? 0) }} KY</small>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+                <div style="margin-top:10px;text-align:right;">
+                    <a class="cta secondary" href="{{ route('portal.accounts.structure') }}" style="font-size:12px;min-height:30px;padding:0 10px;">Tutti i sottoconti →</a>
+                </div>
+            @endif
+        </section>
+
+    </div>
+    {{-- Statistiche --}}
+    <div class="dashboard-bank-col dashboard-bank-col--analytics">
 
         {{-- KPI 30 giorni --}}
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
@@ -1088,115 +983,220 @@
 
     </div>
 
-    {{-- Colonna destra --}}
-    <div class="dashboard-bank-col">
 
-        {{-- Movimenti recenti --}}
-        <section class="card" style="padding:0;overflow:hidden;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);">
-                <div class="card-title">Movimenti recenti</div>
-                <a class="cta secondary" href="{{ route('portal.movements') }}" style="min-height:28px;font-size:11.5px;padding:0 10px;">Vedi tutti →</a>
-            </div>
-            <div class="mobile-transfer-feed">
-                @forelse ($recentTransfers as $transfer)
-                    @php
-                        $isOutgoing = $transfer->from_account_id === $currentAccount->id;
-                        $counterparty = $isOutgoing ? $transfer->toAccount : $transfer->fromAccount;
-                    @endphp
-                    <a class="mobile-transfer-card" href="{{ route('portal.movements.show', $transfer) }}">
-                        <span style="min-width:0;">
-                            <span class="mobile-transfer-card__title">{{ $counterparty?->display_name ?? 'N/D' }}</span>
-                            <span class="mobile-transfer-card__meta">{{ optional($transfer->booked_at ?? $transfer->created_at)->format('d/m/Y') }} · {{ $transfer->description ?: 'Movimento circuito' }}</span>
-                        </span>
-                        <span class="mobile-transfer-card__amount" style="color:{{ $isOutgoing ? 'var(--danger)' : 'var(--success)' }};">
-                            {{ $isOutgoing ? '-' : '+' }}{{ ky_format($transfer->amount) }} KY
-                        </span>
-                    </a>
-                @empty
-                    <div class="subtle" style="text-align:center;padding:18px;">Nessun movimento disponibile.</div>
-                @endforelse
-            </div>
-            {{-- table-scroll: senza il contenitore la tabella (display:block) si stringe
-                 sul contenuto e lascia spazio bianco a destra della colonna. --}}
-            <div class="table-scroll">
-            <table class="transactions-table">
-                <thead>
-                    <tr>
-                        <th>Data</th>
-                        <th>Controparte</th>
-                        <th>Tipo</th>
-                        <th style="text-align:right;">Importo</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($recentTransfers as $transfer)
-                        @php
-                            $isOutgoing = $transfer->from_account_id === $currentAccount->id;
-                            $counterparty = $isOutgoing ? $transfer->toAccount : $transfer->fromAccount;
-                        @endphp
-                        <tr>
-                            <td style="padding:10px 12px;">
-                                <div class="date-block" style="font-size:16px;">{{ optional($transfer->booked_at)->format('d') }}<span>{{ optional($transfer->booked_at)->format('M') }}</span></div>
-                            </td>
-                            <td style="padding:10px 12px;">
-                                <strong style="font-size:13px;">{{ $counterparty?->display_name }}</strong>
-                                <div class="subtle" style="font-size:11.5px;">{{ $transfer->description ?: 'Movimento circuito' }}</div>
-                            </td>
-                            <td class="flow {{ $isOutgoing ? 'out' : 'in' }}" style="padding:10px 12px;font-size:12.5px;">
-                                {{ $isOutgoing ? 'Uscita' : 'Entrata' }}
-                            </td>
-                            <td style="text-align:right;padding:10px 12px;">
-                                <strong style="font-size:14px;">{{ $isOutgoing ? '-' : '+' }}{{ ky_format($transfer->amount) }}</strong>
-                                <div style="color:var(--teal-strong);font-size:10.5px;font-weight:700;">{{ $transfer->currency_code }}</div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="4" class="subtle" style="text-align:center;padding:22px;">Nessun movimento disponibile.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-            </div>
-        </section>
+</div>
 
-        {{-- Sottoconti --}}
-        <section class="card light-card">
-            <div class="section-head" style="margin-bottom:12px;">
-                <div>
-                    <div class="eyebrow">Struttura</div>
-                    <div class="card-title" style="margin-top:2px;">Sottoconti</div>
-                </div>
-                <span class="pill">{{ $subaccounts->count() }}</span>
+    {{-- KPI grid secondaria --}}
+    <div class="bank-kpi-grid" aria-label="Riepilogo del conto">
+
+        {{-- SALDO EFFETTIVO --}}
+        <div class="bkpi {{ $currentBalance < 0 ? 'bkpi--debit' : '' }}">
+            <div class="bkpi__icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
             </div>
-            @if ($subaccounts->isEmpty())
-                <div class="empty-state" style="padding:14px;">
-                    <strong>Nessun sottoconto attivo.</strong>
-                    <p style="margin:4px 0 0;font-size:13px;">Crea conti per delegati o reparti.</p>
-                </div>
+            <div class="bkpi__label">Saldo effettivo</div>
+            <div class="bkpi__value">
+                {{ $currentBalance >= 0 ? '+' : '' }}{{ ky_format($currentBalance) }}<span class="bkpi__currency">KY</span>
+            </div>
+            <div class="bkpi__note">{{ $currentBalance >= 0 ? 'Saldo positivo' : 'Saldo negativo' }}</div>
+        </div>
+
+        {{-- FIDO --}}
+        <div class="bkpi">
+            <div class="bkpi__icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+            </div>
+            <div class="bkpi__label">Fido</div>
+            @if($massimale > 0)
+                @php
+                    $fidoUsato = $currentAccount->fidoUtilizzato();
+                    $fidoResiduo = max(0, $massimale - $fidoUsato);
+                @endphp
+                <div class="bkpi__value">{{ ky_format($massimale) }}<span class="bkpi__currency">KY</span></div>
+                <div class="bkpi__note">Residuo: <strong>{{ ky_format($fidoResiduo) }} KY</strong></div>
             @else
-                <div class="timeline-list" style="gap:8px;">
-                    @foreach ($subaccounts->take(3) as $subaccount)
-                        <article class="timeline-item" style="padding:10px 12px;gap:6px;">
-                            <div class="entity-head">
-                                <div>
-                                    <strong style="font-size:13.5px;">{{ $subaccount->display_name }}</strong>
-                                    <div class="subtle" style="font-size:11.5px;">{{ $subaccount->managedUsers->pluck('name')->implode(', ') ?: 'Nessun responsabile' }}</div>
-                                </div>
-                                <span class="chip {{ $subaccount->status === 'active' ? 'success' : 'pink' }}">{{ $subaccount->status === 'active' ? 'Attivo' : 'Sospeso' }}</span>
-                            </div>
-                            <div style="display:flex;gap:10px;">
-                                <small style="color:var(--ink-soft);"><strong>{{ ky_format($subaccount->available_balance) }} KY</strong> disponibili</small>
-                                <small style="color:var(--ink-muted);">Limite {{ ky_format($subaccount->spending_limit ?? 0) }} KY</small>
-                            </div>
-                        </article>
-                    @endforeach
-                </div>
-                <div style="margin-top:10px;text-align:right;">
-                    <a class="cta secondary" href="{{ route('portal.accounts.structure') }}" style="font-size:12px;min-height:30px;padding:0 10px;">Tutti i sottoconti →</a>
-                </div>
+                <div class="bkpi__value bkpi__value--muted">—</div>
+                <div class="bkpi__note"><a href="{{ route('portal.fido') }}">Nessun fido attivo</a></div>
             @endif
-        </section>
+        </div>
+
+        {{-- KYCARD --}}
+        <div class="bkpi">
+            <div class="bkpi__icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+            </div>
+            <div class="bkpi__label">KyCard acquistate</div>
+            <div class="bkpi__value">{{ $kyCardCount }}<span class="bkpi__currency">card</span></div>
+            <div class="bkpi__note">
+                @if($kyCardCount > 0)
+                    Totale: <strong>{{ ky_format($kyCardTotalKy) }} KY</strong>
+                @else
+                    <a href="{{ route('portal.ky-cards.index') }}">Ricarica KY →</a>
+                @endif
+            </div>
+        </div>
+
+        {{-- ENTRATE 30gg --}}
+        <div class="bkpi bkpi--primary">
+            <div class="bkpi__icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+            </div>
+            <div class="bkpi__label">Entrate 30 gg</div>
+            <div class="bkpi__value">+{{ ky_format($income30) }}<span class="bkpi__currency">KY</span></div>
+            <div class="bkpi__note">
+                @if($incomeTrend !== null)
+                    {{ $incomeTrend >= 0 ? '▲' : '▼' }} {{ abs($incomeTrend) }}% vs mese prec.
+                @else
+                    Primo periodo
+                @endif
+            </div>
+        </div>
 
     </div>
+<section class="account-limits">
+    <div class="account-limits__title">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Limiti del conto
+    </div>
+    <div class="limits-grid">
+
+        <div class="limit-item">
+            <div class="limit-item__icon limit-item__icon--slate">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </div>
+            <div class="limit-item__body">
+                <div class="limit-item__label">Saldo massimo</div>
+                <div class="limit-item__value">
+                    @if($limitMaxBalance !== null)
+                        {{ ky_format($limitMaxBalance) }}<span class="limit-item__unit">KY</span>
+                    @else
+                        <span class="limit-item__unlimited">Nessun limite</span>
+                    @endif
+                </div>
+            </div>
+        </div>
+
+        <div class="limit-item">
+            <div class="limit-item__icon limit-item__icon--amber">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+            </div>
+            <div class="limit-item__body">
+                <div class="limit-item__label">Limite per transazione</div>
+                <div class="limit-item__value">
+                    @if($limitSingleTx !== null)
+                        {{ ky_format($limitSingleTx) }}<span class="limit-item__unit">KY</span>
+                    @else
+                        <span class="limit-item__unlimited">Nessun limite</span>
+                    @endif
+                </div>
+            </div>
+        </div>
+
+        <div class="limit-item">
+            <div class="limit-item__icon limit-item__icon--blue">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </div>
+            <div class="limit-item__body">
+                <div class="limit-item__label">Limite giornaliero</div>
+                @if($limitDaily !== null)
+                    @php
+                        $dailyUsedPct = $limitDaily > 0 ? min(100, round($spentToday / $limitDaily * 100)) : 0;
+                        $dailyBarColor = $dailyUsedPct >= 90 ? '#ef4444' : ($dailyUsedPct >= 70 ? '#f59e0b' : '#2563eb');
+                    @endphp
+                    <div class="limit-item__value">
+                        {{ ky_format($remainingToday) }}<span class="limit-item__unit">KY</span>
+                    </div>
+                    <div style="font-size:10px;color:var(--ink-muted);margin-top:1px;">
+                        residuo · limite {{ ky_format($limitDaily) }} KY
+                    </div>
+                    <div style="height:3px;background:#e5e7eb;border-radius:2px;margin-top:5px;overflow:hidden;">
+                        <div style="height:100%;width:{{ $dailyUsedPct }}%;background:{{ $dailyBarColor }};border-radius:2px;transition:width .3s;"></div>
+                    </div>
+                @else
+                    <div class="limit-item__value"><span class="limit-item__unlimited">Nessun limite</span></div>
+                @endif
+            </div>
+        </div>
+
+        <div class="limit-item">
+            <div class="limit-item__icon limit-item__icon--green">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            </div>
+            <div class="limit-item__body">
+                <div class="limit-item__label">Limite mensile</div>
+                @if($limitMonthly !== null)
+                    @php
+                        $monthlyUsedPct = $limitMonthly > 0 ? min(100, round($spentThisMonth / $limitMonthly * 100)) : 0;
+                        $monthlyBarColor = $monthlyUsedPct >= 90 ? '#ef4444' : ($monthlyUsedPct >= 70 ? '#f59e0b' : '#16a34a');
+                    @endphp
+                    <div class="limit-item__value">
+                        {{ ky_format($remainingThisMonth) }}<span class="limit-item__unit">KY</span>
+                    </div>
+                    <div style="font-size:10px;color:var(--ink-muted);margin-top:1px;">
+                        residuo · limite {{ ky_format($limitMonthly) }} KY
+                    </div>
+                    <div style="height:3px;background:#e5e7eb;border-radius:2px;margin-top:5px;overflow:hidden;">
+                        <div style="height:100%;width:{{ $monthlyUsedPct }}%;background:{{ $monthlyBarColor }};border-radius:2px;transition:width .3s;"></div>
+                    </div>
+                @else
+                    <div class="limit-item__value"><span class="limit-item__unlimited">Nessun limite</span></div>
+                @endif
+            </div>
+        </div>
+
+    </div>
+    <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line,#e5e7eb);display:flex;align-items:center;justify-content:flex-end;">
+        <a href="mailto:{{ config('mail.from.address','info@kmoney.it') }}?subject=Richiesta+aumento+limiti+conto+{{ $currentAccount->ky_account_number }}"
+           style="font-size:11px;font-weight:600;color:var(--teal-strong,#0f52c4);display:inline-flex;align-items:center;gap:4px;">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Richiedi aumento limiti
+        </a>
+    </div>
+</section>
+@if($currentUser->account_holder_type === 'private' && ! $currentUser->isMlmAgent() && (($referralBonusAmounts['amico'] ?? 0) > 0 || ($referralBonusAmounts['agente'] ?? 0) > 0 || ($referralBonusAmounts['attivita'] ?? 0) > 0))
+<div class="card" style="padding:0;overflow:hidden;border-radius:var(--radius);margin-bottom:18px;background:linear-gradient(120deg,#0f52c4,#0369a1);position:relative;">
+    <div style="position:absolute;inset:0;background:radial-gradient(600px 160px at 85% 0%, rgba(255,255,255,.10), transparent 70%);pointer-events:none;"></div>
+    <div style="position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;padding:20px 22px;">
+        <div style="min-width:240px;flex:1 1 320px;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+                <span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;background:rgba(255,255,255,.18);border-radius:8px;font-size:14px;">🎁</span>
+                <span style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.09em;color:rgba(255,255,255,.8);">Programma segnalazioni</span>
+            </div>
+            <div style="font-size:17px;font-weight:800;color:#fff;line-height:1.35;margin-bottom:4px;">
+                Fai crescere il circuito, guadagna KY
+            </div>
+            <div style="font-size:13px;color:rgba(255,255,255,.85);max-width:520px;line-height:1.5;">
+                Segnala un amico, un agente o un&rsquo;attività: ogni volta che entrano nel circuito KMoney, ricevi un bonus in KY direttamente sul tuo conto — senza alcun costo.
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">
+                @if(($referralBonusAmounts['amico'] ?? 0) > 0)
+                <span style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:999px;font-size:12px;color:#fff;">
+                    <strong>+{{ ky_format($referralBonusAmounts['amico']) }} KY</strong>&nbsp;per ogni amico
+                </span>
+                @endif
+                @if(($referralBonusAmounts['agente'] ?? 0) > 0)
+                <span style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:999px;font-size:12px;color:#fff;">
+                    <strong>+{{ ky_format($referralBonusAmounts['agente']) }} KY</strong>&nbsp;per ogni agente
+                </span>
+                @endif
+                @if(($referralBonusAmounts['attivita'] ?? 0) > 0)
+                <span style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:999px;font-size:12px;color:#fff;">
+                    <strong>+{{ ky_format($referralBonusAmounts['attivita']) }} KY</strong>&nbsp;per ogni attività
+                </span>
+                @endif
+            </div>
+        </div>
+
+        <div style="flex-shrink:0;">
+            <a href="{{ route('portal.referral') }}" class="cta" style="background:#fff;color:#0f52c4;white-space:nowrap;border:none;box-shadow:0 4px 14px rgba(0,0,0,.12);">
+                Invita ora →
+            </a>
+        </div>
+    </div>
+</div>
+@endif
+
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>

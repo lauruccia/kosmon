@@ -71,6 +71,8 @@ Una per evento: pagamenti, rate, netting, cashback, KY Card, fido, contratto OTP
 
 ## resources/views/
 
+- `partials/dashboard-presentation-styles.blade.php` — presentazione condivisa caricata solo dalle dashboard utente/admin; riepilogo compatto, gerarchia di movimenti/KPI, tabella admin e invito PWA non sovrapposto. Istruzioni di rilascio e rollback in `AGGIORNAMENTO_DASHBOARD.md`.
+
 - `partials/admin-navigation-styles.blade.php` / `partials/admin-navigation-script.blade.php` — sidebar solo backoffice per sezioni, ricerca, icone e sottomenu; riusa link/permessi del layout. Rilascio server in `aggiorna-sidebar-admin.php`, istruzioni `AGGIORNAMENTO_SIDEBAR_ADMIN.md`.
 
 - `partials/customer-navigation-styles.blade.php` / `partials/customer-navigation-script.blade.php` — sidebar utenti per sezioni, ricerca e sottomenu a un livello; conserva link e badge autorizzati dal layout. Rilascio in `aggiorna-sidebar-utenti.php`, istruzioni `AGGIORNAMENTO_SIDEBAR_UTENTI.md`.

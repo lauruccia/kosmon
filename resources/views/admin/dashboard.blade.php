@@ -1,5 +1,9 @@
 @extends('layouts.portal')
 
+@push('head')
+    @include('partials.dashboard-presentation-styles')
+@endpush
+
 @section('content')
     @php
         $fmtKy = fn ($value) => ky_format((int) $value) . ' KY';
@@ -317,21 +321,15 @@
     <div class="bank-admin">
         <section class="bank-hero">
             <div class="bank-command">
-                <span class="bank-label">Control room circuito</span>
-                <h2 class="bank-title">Dashboard operativa Kmoney</h2>
+                <span class="bank-label">Panoramica del circuito</span>
+                <h2 class="bank-title">Dashboard operativa KMoney</h2>
                 <span class="bank-sr-only">Backoffice centrale KMoney</span>
-                <p class="bank-copy">Presidio centralizzato di liquidita KY, anagrafiche, conti, autorizzazioni e movimenti contabilizzati.</p>
+                <p class="bank-copy">Presidio centralizzato di liquidità KY, anagrafiche, conti, autorizzazioni e movimenti contabilizzati.</p>
                 <div class="bank-actions">
                     <a class="cta" href="{{ route('admin.transfers.index') }}">Monitor movimenti</a>
                     <a class="cta secondary" href="{{ route('admin.accounts.index') }}">Libro conti</a>
                     <a class="cta secondary" href="{{ route('admin.report') }}">Report circuito</a>
-                    <form method="POST" action="{{ route('admin.cache.clear') }}" style="display:inline">
-                        @csrf
-                        <button type="submit" class="cta secondary"
-                            onclick="return confirm('Svuotare tutta la cache?')">
-                            🗑 Svuota cache
-                        </button>
-                    </form>
+
                 </div>
             </div>
 
@@ -362,6 +360,16 @@
                 </div>
             </aside>
         </section>
+
+        @if(($stats['kycPending'] ?? 0) > 0)
+        <section class="bank-attention" aria-label="Verifiche da gestire">
+            <div>
+                <strong>{{ $stats['kycPending'] }} verifiche KYC in attesa</strong>
+                <p>Controlla i documenti e lo stato delle richieste di adesione.</p>
+            </div>
+            <a class="cta secondary" href="{{ route('admin.kyc.index') }}">Gestisci verifiche</a>
+        </section>
+        @endif
 
         <section class="bank-metrics" aria-label="Indicatori principali">
             <article class="bank-metric">
@@ -410,7 +418,7 @@
                         <span class="bank-label">Assetto operativo</span>
                         <h2 class="bank-panel-title">Presidio backoffice</h2>
                     </div>
-                    <span class="pill">{{ $stats['permissions'] }} policy</span>
+                    <span class="pill">{{ $stats['permissions'] }} regole di accesso</span>
                 </div>
                 <div class="bank-list">
                     <a class="bank-module" href="{{ route('admin.users.index') }}">
@@ -425,7 +433,7 @@
                         <span class="bank-module-code">ACL</span>
                         <span>
                             <h3>Ruoli e autorizzazioni</h3>
-                            <p>{{ $stats['roles'] }} ruoli governano accessi, operativita e segregazione funzioni.</p>
+                            <p>{{ $stats['roles'] }} ruoli governano accessi, operatività e segregazione funzioni.</p>
                         </span>
                         <span class="cta secondary">Apri</span>
                     </a>
@@ -440,7 +448,7 @@
                     <a class="bank-module" href="{{ route('admin.kyc.index') }}">
                         <span class="bank-module-code">KYC</span>
                         <span>
-                            <h3>Verifiche e conformita @if(($stats['kycPending'] ?? 0) > 0)<span class="bank-module-badge">{{ $stats['kycPending'] }} in attesa</span>@endif</h3>
+                            <h3>Verifiche e conformità @if(($stats['kycPending'] ?? 0) > 0)<span class="bank-module-badge">{{ $stats['kycPending'] }} in attesa</span>@endif</h3>
                             <p>Controllo documentale, stato aziende, sospensioni e riattivazioni circuito.</p>
                         </span>
                         <span class="cta secondary">Apri</span>
@@ -654,5 +662,15 @@
                 </div>
             @endif
         </section>
+        <details class="bank-maintenance">
+            <summary>Manutenzione del sistema</summary>
+            <form method="POST" action="{{ route('admin.cache.clear') }}">
+                @csrf
+                <button type="submit" class="cta secondary"
+                    onclick="return confirm('Svuotare tutta la cache?')">
+                    Svuota cache
+                </button>
+            </form>
+        </details>
     </div>
 @endsection
