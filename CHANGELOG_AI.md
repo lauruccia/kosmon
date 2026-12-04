@@ -14,6 +14,13 @@ Formato voce:
 
 ---
 
+## 2026-12-04 — Verifica live mobile/webapp e correzione cache PWA
+- Verifica live: nuova sidebar, ricerca, sottomenu, apertura/chiusura mobile, pagine principali e dashboard a 320/390/768/1366 px; nessun overflow orizzontale nei controlli conclusivi. Manifest e icone 192/512 disponibili. Nessuna transazione reale effettuata; dispositivi fisici e capacità hardware non testati.
+- Problema: il server serve ancora il service worker v1, che conserva pagine HTML del conto. Aggiornata la sorgente a v6: navigazioni sempre in rete con `no-store`, fallback solo alla schermata offline neutra, eliminazione delle cache KMoney precedenti e conservazione della cache asset. Push e payment handler invariati.
+- Rilascio: `aggiorna-webapp-cache.php` aggiorna con patch il solo `sw.js` nella cartella pubblica attiva, anche separata da Laravel su cPanel; stessa chiave, backup privato, controllo conflitti/versioni, AuditLog e ripristino conservativo. Nessuna modifica applicata automaticamente al server.
+- File: `public/sw.js`, `aggiorna-webapp-cache.php`, `tests/service-worker-cache.test.cjs`, `tests/Unit/PwaCacheReleaseTest.php`, `VERIFICA_MOBILE_WEBAPP.md`, contesto e mappa progetto.
+- Test: 12 JavaScript + 20 PHP (46 asserzioni), rilascio/riesecuzione/ripristino su copia isolata con public_html separata e DB in memoria. DB: nessuna migration/SQL.
+
 ## 2026-12-04 — Sidebar utenti allineata al nuovo stile admin
 - Cosa: menu clienti per sezioni leggere, icone SVG uniformi, ricerca locale e una sola pagina selezionata; operazioni quotidiane direttamente visibili, funzioni secondarie in sottomenu a un solo livello. Riutilizza i link e i badge esistenti, rispettando visibilità e differenze fra privato, azienda, delegato e agente. Nessuna modifica alle pagine finanziarie o alla sidebar admin.
 - File: `resources/views/layouts/portal.blade.php` (9 righe di innesto), nuovi partial `customer-navigation-styles`/`customer-navigation-script`, `aggiorna-sidebar-utenti.php`, `AGGIORNAMENTO_SIDEBAR_UTENTI.md`, `tests/Unit/CustomerSidebarReleaseTest.php`, contesto e mappa progetto.

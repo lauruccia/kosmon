@@ -7,9 +7,10 @@
 // pagine gia' in cache. Aggiungere un pattern a BYPASS_PATTERNS impedisce
 // di cacheare da qui in avanti, ma quello che e' gia' dentro resta li' e
 // continua a essere servito quando la rete non risponde.
-const CACHE_VERSION = 'kmoney-v5';
+// v6 (04/12/2026): nessuna pagina HTML di sessione resta nella cache offline.
+const CACHE_VERSION = 'kmoney-v6';
 const STATIC_CACHE  = `${CACHE_VERSION}-static`;
-const PAGE_CACHE    = `${CACHE_VERSION}-pages`;
+// Le vecchie cache delle pagine vengono eliminate all'attivazione.
 
 // Asset da pre-cacheare al primo install
 const PRECACHE_URLS = [
@@ -70,7 +71,7 @@ self.addEventListener('activate', (event) => {
         caches.keys().then(keys =>
             Promise.all(
                 keys
-                    .filter(key => key.startsWith('kmoney-') && key !== STATIC_CACHE && key !== PAGE_CACHE)
+                    .filter(key => key.startsWith('kmoney-') && key !== STATIC_CACHE)
                     .map(key => caches.delete(key))
             )
         ).then(() => self.clients.claim())
@@ -128,6 +129,19 @@ self.addEventListener('fetch', (event) => {
     // Solo GET, stesso origin
     if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
+    // Navigazioni sempre live; senza rete mostriamo solo la pagina offline neutra.
+    if (request.mode === 'navigate' || request.headers.get('accept')?.includes('text/html')) {
+        event.respondWith(
+            fetch(request, { cache: 'no-store' }).catch(() =>
+                caches.match('/offline.html').then(offline => offline || new Response(
+                    'Nessuna connessione. Riprova quando sei online.',
+                    { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
+                ))
+            )
+        );
+        return;
+    }
+
     // Bypass per percorsi critici
     if (BYPASS_PATTERNS.some(p => p.test(url.pathname))) return;
 
@@ -147,26 +161,7 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Pagine HTML → network-first con fallback cache
-    if (request.headers.get('accept')?.includes('text/html')) {
-        event.respondWith(
-            fetch(request)
-                .then(response => {
-                    if (response.ok) {
-                        const clone = response.clone();
-                        caches.open(PAGE_CACHE).then(cache => cache.put(request, clone));
-                    }
-                    return response;
-                })
-                .catch(() =>
-                    caches.open(PAGE_CACHE).then(cache =>
-                        cache.match(request).then(cached =>
-                            cached || caches.match('/offline.html')
-                        )
-                    )
-                )
-        );
-    }
+    // Le pagine HTML sono gestite sopra: nessuna cache di sessione.
 });
 
 

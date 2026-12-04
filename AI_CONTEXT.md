@@ -78,5 +78,9 @@ File importanti: `app/Services/TransferBookingService.php`, `app/Models/Account.
 - Anche il portale usa una sidebar alleggerita tramite `partials/customer-navigation-styles.blade.php` e `partials/customer-navigation-script.blade.php`, limitati a `body.has-bottom-nav`. I link autorizzati del layout vengono riusati: conto, pagamenti, carte, circuito, strumenti/assistenza. Ricerca, icone uniformi, sottomenu a un livello; preservati badge del carrello, preferenze di visibilità e differenze fra privati/aziende/delegati/agenti. Backoffice invariato da questo secondo intervento.
 - Pacchetto server: `aggiorna-sidebar-utenti.php`, stessa chiave del rilascio admin, tre viste e backup privato separato (`storage/app/private/sidebar-utenti-release`). Compatibile con layout con/senza restyling admin. Istruzioni in `AGGIORNAMENTO_SIDEBAR_UTENTI.md`. Nessuna migration/SQL/build.
 
+### Cache webapp e verifica mobile (2026-12-04)
+- Verifica live della sidebar e delle pagine principali completata su browser desktop e viewport mobile/tablet. Sul server rilevato `sw.js` ancora v1. Repository aggiornato a v6: tutte le navigazioni HTML sono live (`no-store`), senza memorizzare pagine del conto; offline viene mostrata solo la pagina neutra. All’attivazione si eliminano le cache KMoney precedenti. Asset statici, push e payment handler conservati.
+- Per cPanel usare `aggiorna-webapp-cache.php`: aggiorna lo `sw.js` nella cartella pubblica in cui viene caricato, distinta dal repository Laravel. Backup privato, stessa chiave dei rilasci sidebar, controllo dei conflitti, AuditLog e ripristino. Rapporto e istruzioni in `VERIFICA_MOBILE_WEBAPP.md`. Nessuna migration/SQL; non applicato automaticamente al server.
+
 ### Prossimi sprint
 - Sprint 4 (da pianificare): POS API documentata, notifica referral all'approvazione KYC, cashback regola automatica per referral, ottimizzazioni UX mobile Sprint 1 follow-up.

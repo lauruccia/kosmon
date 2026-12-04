@@ -80,6 +80,8 @@ Una per evento: pagamenti, rate, netting, cashback, KY Card, fido, contratto OTP
 
 ## Altro
 
+- `public/sw.js` — service worker v6: asset statici in cache, nessuna pagina HTML di sessione memorizzata, fallback offline neutro. `aggiorna-webapp-cache.php` aggiorna la copia pubblica effettiva su cPanel; verifiche e istruzioni in `VERIFICA_MOBILE_WEBAPP.md`.
+
 - `database/migrations/` — 88 migration. **In prod le modifiche schema vanno fatte via SQL su phpMyAdmin** (vedi AGENTS.md)
 - `app/helpers.php` — `ky_format()`, `ky_to_cents()`, `ky_input()`
 - `app/Support/Totp.php` — 2FA
