@@ -1,3 +1,4 @@
+@include('partials.portal-visual-styles')
 <style>
     /* Menu clienti, aziende e delegati: nessuna regola viene applicata al backoffice. */
     body.has-bottom-nav { --nav-w: 268px; }

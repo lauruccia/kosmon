@@ -71,6 +71,8 @@ Una per evento: pagamenti, rate, netting, cashback, KY Card, fido, contratto OTP
 
 ## resources/views/
 
+- `partials/portal-visual-styles.blade.php` — presentazione comune richiamata dagli stili delle sidebar; `dashboard-presentation-script` gestisce solo preferenze di visualizzazione; `movement-presentation-styles`, `movement-preview-data`, `movement-preview-dialog` gestiscono filtri/export e anteprima laterale senza addebiti. Pacchetto singolo `aggiorna-restyling-portale.php`, istruzioni `AGGIORNAMENTO_RESTYLING_PORTALE.md`.
+
 - `partials/dashboard-presentation-styles.blade.php` — presentazione condivisa caricata solo dalle dashboard utente/admin; riepilogo compatto, gerarchia di movimenti/KPI, tabella admin e invito PWA non sovrapposto. Istruzioni di rilascio e rollback in `AGGIORNAMENTO_DASHBOARD.md`.
 
 - `partials/admin-navigation-styles.blade.php` / `partials/admin-navigation-script.blade.php` — sidebar solo backoffice per sezioni, ricerca, icone e sottomenu; riusa link/permessi del layout. Rilascio server in `aggiorna-sidebar-admin.php`, istruzioni `AGGIORNAMENTO_SIDEBAR_ADMIN.md`.

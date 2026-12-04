@@ -1,3 +1,4 @@
+@include('partials.portal-visual-styles')
 <style>
     /* Solo backoffice: il portale mantiene il proprio menu e le proprie dimensioni. */
     body.admin-backoffice { --nav-w: 268px; }

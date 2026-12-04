@@ -543,7 +543,6 @@
     }
     .bank-hero__actions,
     .account-limits,
-    .dashboard-bank-grid--home > .dashboard-bank-col--analytics,
     .dashboard-bank-grid--home > .dashboard-bank-col--activity > section:not(:first-child) {
         display: none !important;
     }
@@ -562,8 +561,8 @@
 {{-- ══════════════════════════════════════════════════
      HERO BANCARIO
 ══════════════════════════════════════════════════ --}}
-<div class="dashboard-overview">
-<div class="bank-hero">
+<div class="dashboard-overview" data-ui-scope="{{ auth()->id() }}:{{ $currentAccount->id }}">
+<div class="bank-hero" id="km-account-summary" data-account="{{ $currentAccount->id }}">
 
     {{-- Riga nome + azioni secondarie --}}
     <div class="bank-hero__header">
@@ -600,18 +599,24 @@
         <div class="bank-hero__balance-amount" id="hero-balance">
             {{ $availableBalance >= 0 ? '' : '-' }}{{ ky_format(abs($availableBalance)) }}<span class="bank-hero__balance-currency">KY</span>
         </div>
+        <div class="bank-summary-values">
+            <div><span>Saldo effettivo</span><strong id="hero-effective-balance">{{ ky_format($currentBalance) }} KY</strong></div>
+            @if($massimale > 0)
+            <div><span>Fido accordato</span><strong>{{ ky_format($massimale) }} KY</strong></div>
+            @endif
+        </div>
         @if($massimale > 0)
-        <div class="bank-hero__available">
-            Saldo effettivo {{ $currentBalance >= 0 ? '+' : '' }}{{ ky_format($currentBalance) }} KY
-            · Fido accordato {{ ky_format($massimale) }} KY
-        </div>
-        @else
-        <div class="bank-hero__available">
-            {{ $currentBalance >= 0 ? 'Saldo positivo' : 'Saldo negativo' }}
-        </div>
-        @endif
-        @if($currentBalance < 0 && $massimale > 0)
-        <p class="bank-hero__debit">Stai utilizzando il fido: il saldo effettivo è negativo. La disponibilità include il credito accordato.</p>
+        @php
+            $fidoUsato = $currentAccount->fidoUtilizzato();
+            $fidoResiduo = max(0, $massimale - $fidoUsato);
+            $fidoPct = min(100, max(0, round($fidoUsato / $massimale * 100)));
+        @endphp
+        <details class="bank-credit-details">
+            <summary>{{ $currentBalance < 0 ? 'Fido in utilizzo' : 'Dettagli del fido' }}</summary>
+            <p>La disponibilità comprende il fido accordato.</p>
+            <div class="bank-credit-track" role="img" aria-label="Fido utilizzato: {{ ky_format($fidoUsato) }} su {{ ky_format($massimale) }} KY"><span style="width:{{ $fidoPct }}%"></span></div>
+            <p>Utilizzato <strong>{{ ky_format($fidoUsato) }} KY</strong> · Residuo <strong>{{ ky_format($fidoResiduo) }} KY</strong> · <a href="{{ route('portal.fido') }}">Gestisci fido</a></p>
+        </details>
         @endif
     </div>
 
@@ -803,7 +808,7 @@
                         @endphp
                         <tr>
                             <td style="padding:10px 12px;">
-                                <div class="date-block" style="font-size:16px;">{{ optional($transfer->booked_at)->format('d') }}<span>{{ optional($transfer->booked_at)->format('M') }}</span></div>
+                                <div class="date-block" style="font-size:16px;">{{ optional($transfer->booked_at ?? $transfer->created_at)->format('d') }} <span>{{ optional($transfer->booked_at ?? $transfer->created_at)->locale('it')->isoFormat('MMM') }}</span></div>
                             </td>
                             <td style="padding:10px 12px;">
                                 <strong style="font-size:13px;">{{ $counterparty?->display_name }}</strong>
@@ -826,6 +831,7 @@
         </section>
 
         {{-- Sottoconti --}}
+        @if($subaccounts->isNotEmpty())
         <section class="card light-card">
             <div class="section-head" style="margin-bottom:12px;">
                 <div>
@@ -863,6 +869,9 @@
             @endif
         </section>
 
+        @else
+        <a class="dashboard-structure-link" href="{{ route('portal.accounts.structure') }}">Gestisci sottoconti e deleghe →</a>
+        @endif
     </div>
     {{-- Statistiche --}}
     <div class="dashboard-bank-col dashboard-bank-col--analytics">
@@ -874,34 +883,44 @@
                 <div style="font-size:22px;font-weight:800;letter-spacing:-.02em;color:#16a34a;">
                     +{{ ky_format($income30) }} <span style="font-size:12px;font-weight:600;">KY</span>
                 </div>
+                <div class="dashboard-period-note">Prima: {{ ky_format($incomePrevious30 ?? 0) }} KY
+                </div>
                 @if($incomeTrend !== null)
                 <div style="font-size:12px;margin-top:5px;color:{{ $incomeTrend >= 0 ? '#16a34a' : '#dc2626' }};">
-                    {{ $incomeTrend >= 0 ? '▲' : '▼' }} {{ abs($incomeTrend) }}% vs prec.
+                    {{ $incomeTrend >= 0 ? '▲' : '▼' }} {{ abs($incomeTrend) }}% rispetto ai 30 giorni precedenti
                 </div>
                 @else
-                <div style="font-size:12px;margin-top:5px;color:var(--ink-muted);">Primo periodo</div>
+                <div style="font-size:12px;margin-top:5px;color:var(--ink-muted);">Confronto percentuale non disponibile</div>
                 @endif
             </section>
             <section class="card light-card card-pad" style="border-left:4px solid #dc2626;border-radius:var(--radius,8px);">
                 <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-muted);margin-bottom:6px;">Uscite — 30 gg</div>
                 <div style="font-size:22px;font-weight:800;letter-spacing:-.02em;color:#dc2626;">
-                    -{{ ky_format($expense30) }} <span style="font-size:12px;font-weight:600;">KY</span>
+                    {{ $expense30 > 0 ? '−' : '' }}{{ ky_format($expense30) }} <span style="font-size:12px;font-weight:600;">KY</span>
+                </div>
+                <div class="dashboard-period-note">Prima: {{ ky_format($expensePrevious30 ?? 0) }} KY
                 </div>
                 @if($expenseTrend !== null)
                 <div style="font-size:12px;margin-top:5px;color:{{ $expenseTrend <= 0 ? '#16a34a' : '#dc2626' }};">
-                    {{ $expenseTrend >= 0 ? '▲' : '▼' }} {{ abs($expenseTrend) }}% vs prec.
+                    {{ $expenseTrend >= 0 ? '▲' : '▼' }} {{ abs($expenseTrend) }}% rispetto ai 30 giorni precedenti
                 </div>
                 @else
-                <div style="font-size:12px;margin-top:5px;color:var(--ink-muted);">Primo periodo</div>
+                <div style="font-size:12px;margin-top:5px;color:var(--ink-muted);">Confronto percentuale non disponibile</div>
                 @endif
             </section>
         </div>
 
+        <details class="dashboard-statistics" open data-ui-preference="statistics">
+        <summary>Statistiche e andamento</summary>
+        <div class="dashboard-chart-tabs" role="tablist" aria-label="Statistiche del conto" hidden>
+            <button type="button" role="tab" id="km-tab-flows" aria-controls="km-panel-flows" aria-selected="true">Flussi</button>
+            <button type="button" role="tab" id="km-tab-balance" aria-controls="balance-history-section" aria-selected="false" tabindex="-1">Saldo</button>
+        </div>
         {{-- Grafico --}}
-        <section class="card card-pad" style="padding:18px;">
+        <section class="card card-pad" style="padding:18px;" id="km-panel-flows">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
                 <div>
-                    <div class="k-tag" style="margin-bottom:4px;">Pulse</div>
+                    <div class="k-tag" style="margin-bottom:4px;">Riepilogo</div>
                 <div class="card-title">Flussi ultimi 3 mesi</div>
                 </div>
                 <div style="display:flex;gap:14px;font-size:11.5px;color:var(--ink-soft);">
@@ -951,75 +970,21 @@
                 </div>
             </div>
             <canvas id="balanceHistoryChart" style="width:100%;max-height:200px;"></canvas>
+            <p id="balance-chart-summary" class="bank-chart-summary" aria-live="polite"></p>
             <div id="balanceChartLoading" style="text-align:center;padding:30px;color:var(--ink-muted);font-size:13px;">Caricamento...</div>
         </section>
 
-                {{-- Fido (solo se attivo) --}}
-        @if($massimale > 0)
-        @php
-            $fidoUsato   = $currentAccount->fidoUtilizzato();
-            $fidoResiduo = max(0, $massimale - $fidoUsato);
-            $fidoPct     = $massimale > 0 ? round($fidoUsato / $massimale * 100) : 0;
-        @endphp
-        <section class="card light-card" style="border-left:4px solid #7c3aed;">
-            <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px;">
-                <div>
-                    <div class="eyebrow" style="color:#7c3aed;">Fido attivo</div>
-                    <div style="font-size:22px;font-weight:800;letter-spacing:-.02em;color:#7c3aed;margin-top:4px;">
-                        {{ ky_format($massimale) }} <span style="font-size:13px;font-weight:600;">KY</span>
-                    </div>
-                </div>
-                <a href="{{ route('portal.fido') }}" class="cta secondary" style="font-size:12px;min-height:28px;padding:0 10px;margin-top:2px;">Dettagli</a>
-            </div>
-            <div class="progress" style="margin-top:4px;background:#ede9fe;">
-                <span style="width:{{ $fidoPct }}%;background:#7c3aed;"></span>
-            </div>
-            <div style="display:flex;justify-content:space-between;margin-top:6px;">
-                <span class="subtle" style="font-size:11.5px;">Usato: <strong style="color:{{ $fidoUsato > 0 ? '#dc2626' : 'inherit' }};">{{ ky_format($fidoUsato) }} KY</strong></span>
-                <span class="subtle" style="font-size:11.5px;">Residuo: <strong style="color:#7c3aed;">{{ ky_format($fidoResiduo) }} KY</strong></span>
-            </div>
-        </section>
-        @endif
 
+
+        </details>
     </div>
 
 
 </div>
 
-    {{-- KPI grid secondaria --}}
-    <div class="bank-kpi-grid" aria-label="Riepilogo del conto">
-
-        {{-- SALDO EFFETTIVO --}}
-        <div class="bkpi {{ $currentBalance < 0 ? 'bkpi--debit' : '' }}">
-            <div class="bkpi__icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-            </div>
-            <div class="bkpi__label">Saldo effettivo</div>
-            <div class="bkpi__value">
-                {{ $currentBalance >= 0 ? '+' : '' }}{{ ky_format($currentBalance) }}<span class="bkpi__currency">KY</span>
-            </div>
-            <div class="bkpi__note">{{ $currentBalance >= 0 ? 'Saldo positivo' : 'Saldo negativo' }}</div>
-        </div>
-
-        {{-- FIDO --}}
-        <div class="bkpi">
-            <div class="bkpi__icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
-            </div>
-            <div class="bkpi__label">Fido</div>
-            @if($massimale > 0)
-                @php
-                    $fidoUsato = $currentAccount->fidoUtilizzato();
-                    $fidoResiduo = max(0, $massimale - $fidoUsato);
-                @endphp
-                <div class="bkpi__value">{{ ky_format($massimale) }}<span class="bkpi__currency">KY</span></div>
-                <div class="bkpi__note">Residuo: <strong>{{ ky_format($fidoResiduo) }} KY</strong></div>
-            @else
-                <div class="bkpi__value bkpi__value--muted">—</div>
-                <div class="bkpi__note"><a href="{{ route('portal.fido') }}">Nessun fido attivo</a></div>
-            @endif
-        </div>
-
+<details class="dashboard-account-details">
+    <summary>Carte e limiti del conto</summary>
+    <div class="bank-kpi-grid">
         {{-- KYCARD --}}
         <div class="bkpi">
             <div class="bkpi__icon">
@@ -1032,22 +997,6 @@
                     Totale: <strong>{{ ky_format($kyCardTotalKy) }} KY</strong>
                 @else
                     <a href="{{ route('portal.ky-cards.index') }}">Ricarica KY →</a>
-                @endif
-            </div>
-        </div>
-
-        {{-- ENTRATE 30gg --}}
-        <div class="bkpi bkpi--primary">
-            <div class="bkpi__icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-            </div>
-            <div class="bkpi__label">Entrate 30 gg</div>
-            <div class="bkpi__value">+{{ ky_format($income30) }}<span class="bkpi__currency">KY</span></div>
-            <div class="bkpi__note">
-                @if($incomeTrend !== null)
-                    {{ $incomeTrend >= 0 ? '▲' : '▼' }} {{ abs($incomeTrend) }}% vs mese prec.
-                @else
-                    Primo periodo
                 @endif
             </div>
         </div>
@@ -1153,6 +1102,7 @@
         </a>
     </div>
 </section>
+</details>
 @if($currentUser->account_holder_type === 'private' && ! $currentUser->isMlmAgent() && (($referralBonusAmounts['amico'] ?? 0) > 0 || ($referralBonusAmounts['agente'] ?? 0) > 0 || ($referralBonusAmounts['attivita'] ?? 0) > 0))
 <div class="card" style="padding:0;overflow:hidden;border-radius:var(--radius);margin-bottom:18px;background:linear-gradient(120deg,#0f52c4,#0369a1);position:relative;">
     <div style="position:absolute;inset:0;background:radial-gradient(600px 160px at 85% 0%, rgba(255,255,255,.10), transparent 70%);pointer-events:none;"></div>
@@ -1248,9 +1198,11 @@ function loadBalanceChart(days) {
             });
             var values = data.map(function(d) { return d.balance; });
 
-            var isPositive = values[values.length - 1] >= 0;
-            var lineColor  = isPositive ? '#0d9488' : '#dc2626';
-            var fillColor  = isPositive ? 'rgba(13,148,136,.1)' : 'rgba(220,38,38,.08)';
+            var lineColor = '#3979c5';
+            var fillColor = 'rgba(57,121,197,.06)';
+            var summary = document.getElementById('balance-chart-summary');
+            if (summary) summary.textContent = values.length && values.every(function(value) { return value === values[0]; })
+                ? 'Saldo invariato nel periodo selezionato.' : '';
 
             // Scala Y con ampiezza minima: evita che variazioni di pochi
             // centesimi occupino tutta l'altezza del grafico.
@@ -1367,29 +1319,23 @@ document.addEventListener('DOMContentLoaded', function() { loadBalanceChart(7); 
     }
 
     // Aggiorna il saldo visualizzato nel balance hero grande
-    function updateBalanceDisplay(newBalanceCents) {
-        var formatted = (newBalanceCents / 100).toLocaleString('it-IT', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-        });
-        // Hero balance grande (#hero-balance)
-        var heroEl = document.getElementById('hero-balance');
-        if (heroEl) {
-            heroEl.innerHTML = (newBalanceCents < 0 ? '-' : '') + formatted +
-                '<span class="bank-hero__balance-currency">KY</span>';
-            heroEl.classList.add('flash-up');
-            setTimeout(function() { heroEl.classList.remove('flash-up'); }, 1200);
-        }
-        // Aggiorna anche la KPI effettivo (primo .bkpi__value)
-        var balanceValues = document.querySelectorAll('.bkpi__value');
-        if (balanceValues.length > 0) {
-            var el = balanceValues[0];
-            var currency = el.querySelector('.bkpi__currency');
-            var prefix = newBalanceCents >= 0 ? '+' : '';
-            el.innerHTML = prefix + formatted + (currency ? currency.outerHTML : '<span class="bkpi__currency">KY</span>');
-            el.closest('.bkpi').style.background = 'rgba(22,163,74,.25)';
-            setTimeout(function() { el.closest('.bkpi').style.background = ''; }, 1500);
-        }
+    var summaryRefresh = 0;
+    function updateBalanceDisplay() {
+        var sequence = ++summaryRefresh;
+        fetch(window.location.href, {credentials: 'same-origin', cache: 'no-store', headers: {'Accept': 'text/html'}})
+            .then(function(response) { if (!response.ok) throw new Error('Riepilogo non disponibile'); return response.text(); })
+            .then(function(html) {
+                if (sequence !== summaryRefresh) return;
+                var current = document.getElementById('km-account-summary');
+                var incoming = new DOMParser().parseFromString(html, 'text/html').getElementById('km-account-summary');
+                if (!current || !incoming || current.dataset.account !== incoming.dataset.account) return;
+                var wasOpen = current.querySelector('.bank-credit-details')?.open;
+                // Only replace the summary node from our own authenticated dashboard. Scripts are never inserted.
+                incoming.querySelectorAll('script').forEach(function(script) { script.remove(); });
+                var details = incoming.querySelector('.bank-credit-details');
+                if (details) details.open = Boolean(wasOpen);
+                current.replaceWith(incoming);
+            }).catch(function() { /* Keep the last server-rendered summary; no guessed balances. */ });
     }
 
     // Collega Echo quando disponibile
@@ -1417,5 +1363,7 @@ document.addEventListener('DOMContentLoaded', function() { loadBalanceChart(7); 
     }
 })();
 </script>
+
+@include('partials.dashboard-presentation-script')
 
 @endsection

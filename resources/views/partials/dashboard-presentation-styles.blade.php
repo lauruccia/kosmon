@@ -75,6 +75,37 @@
     .bank-admin .bank-maintenance { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 14px 18px; }
     .bank-admin .bank-maintenance summary { cursor: pointer; color: var(--ink-soft); font-size: 13px; }
     .bank-admin .bank-maintenance form { margin-top: 12px; }
+    .dashboard-overview .bank-summary-values { display: flex; flex-wrap: wrap; gap: 12px 28px; margin-top: 14px; }
+    .dashboard-overview .bank-summary-values > div { display: grid; gap: 4px; }
+    .dashboard-overview .bank-summary-values span { font-size: 12px; color: #cbd9ed; }
+    .dashboard-overview .bank-summary-values strong { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .dashboard-overview .bank-credit-details { margin-top: 14px; max-width: 580px; font-size: 12px; color: #edf4ff; }
+    .dashboard-overview .bank-credit-details summary { cursor: pointer; color: #ffe4a3; }
+    .dashboard-overview .bank-credit-details p { margin: 10px 0 0; line-height: 1.6; }
+    .dashboard-overview .bank-credit-details a { color: #fff; text-decoration: underline; }
+    .dashboard-overview .bank-credit-track { height: 5px; background: #476181; border-radius: 4px; overflow: hidden; margin-top: 10px; }
+    .dashboard-overview .bank-credit-track span { display: block; height: 100%; background: #ffd889; }
+    .dashboard-overview .bank-hero__cta-btn { white-space: nowrap; }
+    .dashboard-overview .dashboard-structure-link { color: var(--ink-soft); font-size: 13px; padding: 10px 2px; }
+    .dashboard-overview .dashboard-period-note { color: var(--ink-soft); font-size: 12px; margin-top: 8px; }
+    .dashboard-overview .dashboard-statistics, .dashboard-overview .dashboard-account-details { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; min-width: 0; }
+    .dashboard-overview .dashboard-statistics > summary, .dashboard-overview .dashboard-account-details > summary { cursor: pointer; padding: 16px; font-size: 14px; font-weight: 600; }
+    .dashboard-overview .dashboard-statistics .card { border: 0; box-shadow: none; margin: 0; }
+    .dashboard-overview .dashboard-account-details { margin: 16px 0; padding: 0 4px; }
+    .dashboard-overview .dashboard-account-details .bank-kpi-grid { grid-template-columns: 1fr; margin: 0 12px 12px; }
+    .dashboard-overview .dashboard-account-details .bkpi { background: var(--surface-soft); }
+    .dashboard-overview .dashboard-account-details .account-limits { margin-bottom: 0; border: 0; }
+    .dashboard-overview .dashboard-account-details[open] .account-limits { display: block !important; }
+    .dashboard-overview .dashboard-chart-tabs { display: flex; gap: 4px; padding: 4px; margin: 0 16px; background: var(--surface-soft); border-radius: 8px; }
+    .dashboard-overview .dashboard-chart-tabs button { flex: 1; min-height: 38px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-soft); font: inherit; font-size: 13px; cursor: pointer; }
+    .dashboard-overview .dashboard-chart-tabs button[aria-selected='true'] { background: var(--surface); color: var(--primary); box-shadow: 0 1px 3px rgb(15 35 63 / .1); }
+    .dashboard-overview .bank-chart-summary { font-size: 12px; color: var(--ink-soft); margin: 0 0 12px; }
+    .dashboard-overview [hidden] { display: none !important; }
+    @media (max-width: 768px) {
+        .dashboard-overview .dashboard-bank-col--analytics { display: grid !important; }
+        .dashboard-overview .bank-summary-values { gap: 12px 20px; }
+        .dashboard-overview .bank-summary-values strong { font-size: 15px; }
+    }
     @media (max-width: 1180px) {
         .bank-admin .bank-hero { grid-template-columns: 1fr; }
     }

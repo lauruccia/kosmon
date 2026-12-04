@@ -14,6 +14,13 @@ Formato voce:
 
 ---
 
+## 2026-12-04 — Presentazione coerente del portale e aggiornamento PHP reversibile
+- Cosa: header uniforme tramite partial delle sidebar, riepilogo dashboard senza KPI duplicati, fido contestuale, statistiche Flussi/Saldo con preferenza locale; movimenti con filtri espandibili, export raccolti e anteprima laterale accessibile di sola lettura. Collegamenti e moduli operativi conservati. Dashboard delegati invariata nella struttura.
+- Dati: `PortalController` espone alla vista due interi già calcolati per il confronto con i 30 giorni precedenti; nessuna modifica alle query o al motore finanziario. Riepilogo aggiornato da una lettura autenticata dopo le notifiche, senza stimare saldi dal payload.
+- File applicativi: sei file aggiornati (controller, dashboard, movimenti, tre partial di stile) e cinque nuovi partial. Layout principale, route, permessi, database e altri lavori locali esclusi dal pacchetto.
+- Rilascio: `aggiorna-restyling-portale.php`, undici file, stessa chiave dei precedenti aggiornamenti; controlli dei conflitti, preflight PHP/Blade, backup privato, rinomina atomica per file, AuditLog, recupero automatico e ripristino conservativo. Istruzioni in `AGGIORNAMENTO_RESTYLING_PORTALE.md`. Nessuna migration/SQL/build. Non applicato al server.
+- Verifica: 88 test PHP (229 asserzioni); 110 combinazioni Chromium senza overflow/errori JS, librerie UI reali e API simulate; moduli/link confrontati con la base; rilascio/riesecuzione/conflitti/sintassi errata/errore audit/ripristino collaudati su copia isolata e DB in memoria. Suite completa non eseguita.
+
 ## 2026-12-04 — Restyling circoscritto delle dashboard utente e admin
 - Cosa: riepilogo conto più compatto, saldo/fido distinti, movimenti prima delle statistiche, KPI esterni al riquadro blu; admin con tipografia alleggerita, richiamo KYC contestuale, tabella con intestazioni persistenti e manutenzione espandibile. Stili caricati solo dalle due dashboard; invito PWA in fondo pagina.
 - File applicativi: due viste dashboard e nuovo `partials/dashboard-presentation-styles.blade.php`. Moduli, campi, link esistenti e script conservati; nessuna modifica a controller, pagamenti, permessi, route o dipendenze.

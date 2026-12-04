@@ -239,6 +239,8 @@ class PortalController extends Controller
             'expense30'  => $expense30,
             'incomeTrend'  => $incomeTrend,
             'expenseTrend' => $expenseTrend,
+            'incomePrevious30' => $incomePrev,
+            'expensePrevious30' => $expensePrev,
             'kyCardCount'   => $kyCardCount,
             'kyCardTotalKy' => $kyCardTotalKy,
             'limitMaxBalance'    => $limitMaxBalance,

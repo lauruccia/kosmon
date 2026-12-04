@@ -1,5 +1,9 @@
 @extends('layouts.portal')
 
+@push('head')
+    @include('partials.movement-presentation-styles')
+@endpush
+
 @section('content')
 <style>
 .movements-feed {
@@ -229,107 +233,59 @@
     }
 }
 </style>
-    {{-- ===== STRIP SALDI ORIZZONTALE ===== --}}
-    <section class="card account-hero" style="padding:0;margin-bottom:16px;">
-        <div style="position:relative;z-index:1;display:flex;align-items:center;gap:0;flex-wrap:wrap;padding:18px 22px;">
-
-            {{-- Nome conto --}}
-            <div style="padding-right:24px;border-right:1px solid rgba(255,255,255,.15);min-width:160px;">
-                <div class="k-tag" style="font-size:9px;margin-bottom:6px;opacity:.8;">Timeline saldi</div>
-                <div style="font-size:16px;font-weight:800;color:#fff;line-height:1.25;white-space:nowrap;">
-                    {{ $currentAccount->display_name }}
-                </div>
-            </div>
-
-            {{-- Metriche --}}
-            <div style="flex:1;display:flex;gap:0;flex-wrap:wrap;padding:0 8px;">
-                <div style="padding:0 20px;border-right:1px solid rgba(255,255,255,.12);">
-                    <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.55);white-space:nowrap;">Saldo attuale</div>
-                    <div style="font-size:20px;font-weight:800;color:#fff;letter-spacing:-.01em;margin-top:3px;white-space:nowrap;">
-                        {{ ky_format($currentBalance) }}&thinsp;KY
-                    </div>
-                </div>
-                <div style="padding:0 20px;border-right:1px solid rgba(255,255,255,.12);">
-                    <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.55);white-space:nowrap;">Disponibile</div>
-                    <div style="font-size:20px;font-weight:800;color:#fff;letter-spacing:-.01em;margin-top:3px;white-space:nowrap;">
-                        {{ ky_format($availableBalance) }}&thinsp;KY
-                    </div>
-                </div>
-                <div style="padding:0 20px;border-right:1px solid rgba(255,255,255,.12);">
-                    <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.55);white-space:nowrap;">Massimale</div>
-                    <div style="font-size:20px;font-weight:800;color:#fff;letter-spacing:-.01em;margin-top:3px;white-space:nowrap;">
-                        {{ ky_format($massimale) }}&thinsp;KY
-                    </div>
-                </div>
-                <div style="padding:0 20px;">
-                    <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.55);white-space:nowrap;">Disponib. commerciale</div>
-                    <div style="font-size:20px;font-weight:800;color:#fff;letter-spacing:-.01em;margin-top:3px;white-space:nowrap;">
-                        {{ ky_format($commercialAvailability) }}&thinsp;KY
-                    </div>
-                </div>
-            </div>
-
-            {{-- CTA Paga + Incassa --}}
-            <div style="display:flex;gap:8px;flex-shrink:0;padding-left:16px;border-left:1px solid rgba(255,255,255,.15);">
-                <a href="{{ route('portal.invia') }}"
-                   style="display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 22px;border-radius:8px;font-size:13px;font-weight:700;letter-spacing:.02em;background:#fff;color:var(--primary);border:none;text-decoration:none;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.18);transition:transform .12s,box-shadow .12s;"
-                   onmouseover="this.style.transform='translateY(-1px)';this.style.boxShadow='0 4px 16px rgba(0,0,0,.28)'"
-                   onmouseout="this.style.transform='';this.style.boxShadow='0 2px 8px rgba(0,0,0,.18)'">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
-                    Paga
-                </a>
-                <a href="{{ route('portal.receive.form') }}"
-                   style="display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 22px;border-radius:8px;font-size:13px;font-weight:700;letter-spacing:.02em;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);text-decoration:none;white-space:nowrap;transition:background .14s,transform .12s;margin-right:2px;"
-                   onmouseover="this.style.background='rgba(255,255,255,.24)';this.style.transform='translateY(-1px)'"
-                   onmouseout="this.style.background='rgba(255,255,255,.14)';this.style.transform=''">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
-                    Incassa
-                </a>
-            </div>
-        </div>
+<div class="movements-overview">
+    <section class="movements-summary" aria-label="Riepilogo del conto">
+        <div><span>Disponibilità{{ $massimale > 0 ? ', incluso fido' : '' }}</span><strong>{{ ky_format($availableBalance) }} KY</strong></div>
+        <div><span>Saldo effettivo</span><strong>{{ ky_format($currentBalance) }} KY</strong></div>
+        <details>
+            <summary>Dettagli del conto</summary>
+            <dl><div><dt>Fido accordato</dt><dd>{{ ky_format($massimale) }} KY</dd></div>
+            <div><dt>Disponibilità commerciale</dt><dd>{{ ky_format($commercialAvailability) }} KY</dd></div></dl>
+            <p>La disponibilità comprende il fido accordato. La disponibilità commerciale riguarda l'operatività nel circuito.</p>
+        </details>
+        <div class="movements-summary-actions"><a class="cta" href="{{ route('portal.invia') }}">Invia KY</a><a class="cta secondary" href="{{ route('portal.receive.form') }}">Ricevi KY</a></div>
     </section>
 
     {{-- ===== TIMELINE MOVIMENTI 100% ===== --}}
     <section class="card light-card">
         <div class="section-head mv-head">
             <div>
-                <div class="k-tag">Timeline</div>
+                <div class="k-tag">Attività del conto</div>
                 <h2 class="card-title" style="margin-top:6px;">Tutti i movimenti</h2>
             </div>
             {{-- I tre export stanno QUI e non sotto ai filtri: sotto ai filtri
                  andavano a capo su una riga tutta loro, che costava ~40px di
                  bianco. Qui riempiono lo spazio vuoto della testata. --}}
             <div class="mv-head__actions">
-                {{-- La pagina dell'estratto conto non era raggiungibile da nessun link
-                     del portale: esisteva solo digitando l'indirizzo a mano. --}}
-                <a class="mv-act mv-act--accent" href="{{ route('portal.statement') }}">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                    Estratto conto
-                </a>
-                {{-- I pagamenti rifiutati, scaduti o annullati non sono movimenti:
-                     stanno su una pagina loro, raggiungibile da qui. --}}
                 <a class="mv-act" href="{{ route('portal.movements.failed') }}">
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                     Non riusciti
                 </a>
-                <a class="mv-act" id="csv-export-btn"
+                <a class="cta secondary" href="{{ route('portal.accounts.structure') }}">Sottoconti</a>
+                <details class="mv-export-menu">
+                    <summary class="mv-act">Esporta documenti</summary>
+                    <div class="mv-export-options"><a class="mv-act mv-act--accent" href="{{ route('portal.statement') }}">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                    Estratto conto
+                </a>
+<a class="mv-act" id="csv-export-btn"
                    href="{{ route('portal.movements.export-csv', array_filter($filters)) }}">
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                     Scarica CSV
                 </a>
-                <a class="mv-act mv-act--primary"
+<a class="mv-act mv-act--primary"
                    href="{{ route('portal.prima-nota.export', array_filter(array_intersect_key($filters, array_flip(['from','to'])))) }}">
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
                     Prima nota
-                </a>
-                <a class="cta secondary" href="{{ route('portal.accounts.structure') }}">Sottoconti</a>
+                </a></div>
+                </details>
             </div>
         </div>
 
         {{-- Barra filtri --}}
         <form method="GET" action="{{ route('portal.movements') }}" id="filters-form" style="margin:10px 0 0;">
 
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;column-gap:8px;row-gap:8px;">
+            <div class="mv-filter-primary" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;column-gap:8px;row-gap:8px;">
 
                 {{-- Ricerca per nome controparte / causale / riferimento --}}
                 <div class="mv-f mv-f--cerca">
@@ -367,6 +323,9 @@
                     </select>
                 </div>
 
+                <details class="mv-advanced" @if(collect($filters)->except('search')->filter(fn($value) => (string) $value !== '')->isNotEmpty()) open @endif>
+                    <summary>Altri filtri</summary>
+                    <div class="mv-filter-secondary">
                 <div class="mv-f mv-f--data">
                     <label style="font-size:11px;font-weight:700;color:var(--ink-muted);text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:4px;">Da</label>
                     <input type="date" id="filter-from" name="from" value="{{ $filters['from'] }}"
@@ -445,6 +404,8 @@
                     </a>
                 @endif
 
+                    </div>
+                </details>
             </div>
         </form>
 
@@ -483,7 +444,7 @@
                     $statusClass = $transfer->status === 'booked' ? 'success' : 'pink';
                     $eventDate   = $transfer->booked_at ?? $transfer->created_at;
                 @endphp
-                <a class="movement-card" href="{{ route('portal.movements.show', $transfer) }}">
+                <a class="movement-card" href="{{ route('portal.movements.show', $transfer) }}" @include('partials.movement-preview-data')>
                     <span class="movement-card__top">
                         <span style="min-width:0;">
                             <span class="movement-card__name">{{ $counterparty?->display_name ?? 'N/D' }}</span>
@@ -575,7 +536,7 @@
                         <td>
                             <div class="date-block">
                                 {{ optional($eventDate)->format('d') }}
-                                <span>{{ optional($eventDate)->isoFormat('MMM') }}</span>
+                                <span>{{ optional($eventDate)->locale('it')->isoFormat('MMM') }}</span>
                             </div>
                         </td>
 
@@ -622,8 +583,8 @@
                             <a href="{{ route('portal.movements.show', $transfer) }}"
                                class="cta secondary"
                                style="font-size:11px;padding:4px 9px;min-height:26px;display:inline-flex;align-items:center;gap:4px;text-decoration:none;"
-                               title="Dettaglio movimento">
-                                🔍
+                               title="Dettaglio movimento" @include('partials.movement-preview-data')>
+                                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg>
                             </a>
                             @if ($isPendingRequestToConfirm)
                                 <form method="post" action="{{ route('portal.receive.requests.confirm', $transfer) }}" style="display:inline-flex;gap:6px;align-items:center;">
@@ -644,14 +605,14 @@
                                class="cta secondary"
                                style="font-size:11px;padding:4px 9px;min-height:26px;display:inline-flex;align-items:center;gap:4px;text-decoration:none;margin-top:4px;"
                                title="Scarica ricevuta PDF">
-                                &#x1F4C4; PDF
+                                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 2H5v20h14V7ZM14 2v6h6M8 13h8M8 17h8"/></svg> PDF
                             </a>
                             @if($isOutgoing && $counterparty && !$counterparty->is_system_account)
                             <a href="{{ route('portal.invia') }}?to={{ $counterparty->id }}&amount={{ ky_input($transfer->amount) }}&desc={{ urlencode($transfer->description ?? '') }}"
                                class="cta secondary"
                                style="font-size:11px;padding:4px 9px;min-height:26px;display:inline-flex;align-items:center;gap:4px;text-decoration:none;margin-top:4px;"
                                title="Ripeti questo pagamento">
-                                🔁
+                                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 11a9 9 0 0 1 15-6l3 3M21 3v5h-5M21 13A9 9 0 0 1 6 19l-3-3M3 21v-5h5"/></svg>
                             </a>
                             @endif
                             @endif
@@ -670,6 +631,9 @@
             </div>
         @endif
     </section>
+
+</div>
+@include('partials.movement-preview-dialog')
 
 @push('scripts')
 <script>
